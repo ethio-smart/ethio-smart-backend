@@ -68,4 +68,23 @@ enum NotificationType {
 }
 
 
+enum ReportStatus {
+  PENDING
+  UNDER_REVIEW
+  RESOLVED
+  REJECTED
+}
 
+enum ReportTargetType {
+  USER
+  TASKER
+  SERVICE
+  BOOKING
+}
+
+enum ScheduleStatus {
+  PROPOSED
+  APPROVED
+  REJECTED
+  CANCELLED
+}

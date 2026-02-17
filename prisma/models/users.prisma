@@ -1,6 +1,6 @@
-//////////////////////////////////////
+//////////////////////////////////////////////////////
 // USER
-//////////////////////////////////////
+//////////////////////////////////////////////////////
 
 model User {
   id         String   @id @default(uuid())
@@ -14,12 +14,14 @@ model User {
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
-  tasker     Tasker?
+  tasker           Tasker?
+  serviceRequests  ServiceRequest[]
+  bookings         Booking[]
+  reviewsGiven     Review[]
+  notifications    Notification[]
+  reportsSubmitted Report[]
 
-  serviceRequests ServiceRequest[]
-  bookings        Booking[]
-  reviewsGiven    Review[]
-  notifications   Notification[]
+  schedules Schedule[]
 }
 
 

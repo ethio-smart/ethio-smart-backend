@@ -1,0 +1,18 @@
+//////////////////////////////////////////////////////
+// SCHEDULE (Supports Multiple Reschedules)
+//////////////////////////////////////////////////////
+
+model Schedule {
+  id          String   @id @default(uuid())
+
+  bookingId   String
+  booking     Booking  @relation(fields: [bookingId], references: [id])
+
+  scheduledAt DateTime
+  status      ScheduleStatus @default(PROPOSED)
+
+  proposedById String
+  proposedBy   User     @relation(fields: [proposedById], references: [id])
+
+  createdAt   DateTime @default(now())
+}

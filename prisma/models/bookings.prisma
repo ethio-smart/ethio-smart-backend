@@ -1,0 +1,23 @@
+//////////////////////////////////////
+// BOOKING
+//////////////////////////////////////
+
+model Booking {
+  id               String   @id @default(uuid())
+  status           BookingStatus @default(AWAITING_PAYMENT)
+
+  serviceRequestId String   @unique
+  serviceRequest   ServiceRequest @relation(fields: [serviceRequestId], references: [id])
+
+  userId           String
+  user             User     @relation(fields: [userId], references: [id])
+
+  taskerId         String
+  tasker           Tasker   @relation(fields: [taskerId], references: [id])
+  payment          Payment?
+  disputes         Dispute[]
+  review           Review?
+
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+}

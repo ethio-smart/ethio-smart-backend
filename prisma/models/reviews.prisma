@@ -1,0 +1,22 @@
+
+
+//////////////////////////////////////
+// REVIEW
+//////////////////////////////////////
+
+model Review {
+  id        String   @id @default(uuid())
+  rating    Int
+  comment   String?
+
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+
+  taskerId  String
+  tasker    Tasker   @relation(fields: [taskerId], references: [id])
+
+  bookingId String   @unique
+  booking   Booking  @relation(fields: [bookingId], references: [id])
+
+  createdAt DateTime @default(now())
+}

@@ -1,14 +1,71 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
 
 generator client {
-  provider = "prisma-client"
-  output   = "../generated/prisma"
+  provider = "prisma-client-js"
 }
 
 datasource db {
   provider = "postgresql"
 }
+
+
+// ENUMS
+
+
+enum Role {
+  USER
+  TASKER
+  SUPER_ADMIN
+  SYSTEM_ADMIN
+}
+
+enum TaskerStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+enum RequestStatus {
+  PENDING
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  CANCELLED
+}
+
+enum BookingStatus {
+  AWAITING_PAYMENT
+  CONFIRMED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+  DISPUTED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  HELD
+  RELEASED
+  REFUNDED
+  FAILED
+}
+
+enum PriceType {
+  HOURLY
+  DAILY
+  WEEKLY
+  MONTHLY
+  FIXED
+}
+
+enum NotificationType {
+  SERVICE_REQUEST
+  PAYMENT_UPDATE
+  BOOKING_UPDATE
+  DISPUTE_UPDATE
+  REFUND_UPDATE
+}
+
+
+

@@ -1,0 +1,34 @@
+
+
+//////////////////////////////////////
+// REFUND
+//////////////////////////////////////
+
+model Refund {
+  id          String   @id @default(uuid())
+  amount      Float
+  reason      String
+  approved    Boolean  @default(false)
+
+  paymentId   String   @unique
+  payment     Payment  @relation(fields: [paymentId], references: [id])
+
+  createdAt   DateTime @default(now())
+  processedAt DateTime?
+}
+
+//////////////////////////////////////
+// DISPUTE
+//////////////////////////////////////
+
+model Dispute {
+  id        String   @id @default(uuid())
+  reason    String
+  resolved  Boolean  @default(false)
+
+  bookingId String
+  booking   Booking  @relation(fields: [bookingId], references: [id])
+
+  createdAt DateTime @default(now())
+  resolvedAt DateTime?
+}

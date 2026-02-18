@@ -2,6 +2,9 @@ import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { TypeOrmModule } from '@nestjs/typeorm';
+import { BookingsModule } from './bookings/bookings.module';
+import { UsersModule } from './users/users.module';
+import { ServicesModule } from './services/services.module';
 
 @Module({
   imports: [ TypeOrmModule.forRoot({
@@ -16,7 +19,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
   ssl: {
     rejectUnauthorized: false,
   },
-})
+}), BookingsModule, UsersModule, ServicesModule
 
   
   ],

@@ -100,10 +100,4 @@ console.log('LOGIN IDENTIFIER:', loginDto.identifier);
   //////////////////////////////////////////////////////
 
 
-  async logout() {
-    // For JWT systems, logout is usually handled client-side
-    return {
-      message: 'Logged out successfully',
-    };
-  }
 }

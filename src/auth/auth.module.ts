@@ -7,7 +7,7 @@ import { OtpService } from './otp.service';
 @Module({
    imports: [
     JwtModule.register({
-      secret: process.env.JWT_SECRET ||'"MOLA KASA"',
+      secret: process.env.JWT_SECRET,
       signOptions: { expiresIn: '15m' },
     }),
   ],           

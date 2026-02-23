@@ -10,7 +10,7 @@ model User {
   phone      String?  @unique
   password   String
   role       Role     @default(USER)
-
+  isVerified Boolean @default(false)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
@@ -22,9 +22,23 @@ model User {
   reportsSubmitted Report[]
 
   schedules Schedule[]
+  refreshTokens    RefreshToken[]
 }
+model RefreshToken {
+  id        String @id @default(uuid())
+  token     String @unique
+  userId    String
+  user      User @relation(fields: [userId], references: [id])
+  expiresAt DateTime
+}
+model Otp {
+  id        String   @id @default(uuid())
+  email     String
+  code      String
+  expiresAt DateTime
 
-
+  createdAt DateTime @default(now())
+}
 //////////////////////////////////////
 // TASKER
 //////////////////////////////////////

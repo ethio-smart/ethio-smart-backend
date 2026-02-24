@@ -22,37 +22,74 @@ export class UsersService {
 
     return tasker;
   }
+async getAllTaskers(page = 1, limit = 10) {
+    const skip = (page - 1) * limit;
 
-  // Get all taskers
-  async getAllTaskers() {
-    return this.prisma.tasker.findMany({
-      where: {
-        availability: true,     // optional filter
-        isVerified: true,      
-      },
-      include: {
-        user: true,
-        services: true,
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    });
+    const [data, total] = await Promise.all([
+      this.prisma.tasker.findMany({
+        where: {
+          availability: true,
+          isVerified: true,
+        },
+        include: {
+          user: true,
+          services: true,
+        },
+        skip,
+        take: limit,
+        orderBy: {
+          createdAt: 'desc',
+        },
+      }),
+      this.prisma.tasker.count({
+        where: {
+          availability: true,
+          isVerified: true,
+        },
+      }),
+    ]);
+
+    return {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+      data,
+    };
   }
-    // Get all taskers
-  async getAllPendingTaskers() {
-    return this.prisma.tasker.findMany({
-      where: {
-       status:'PENDING'
-      },
-      include: {
-        user: true,
-        services: true,
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    });
+
+  async getAllPendingTaskers(page = 1, limit = 10) {
+    const skip = (page - 1) * limit;
+
+    const [data, total] = await Promise.all([
+      this.prisma.tasker.findMany({
+        where: {
+          status: 'PENDING',
+        },
+        include: {
+          user: true,
+          services: true,
+        },
+        skip,
+        take: limit,
+        orderBy: {
+          createdAt: 'desc',
+        },
+      }),
+      this.prisma.tasker.count({
+        where: {
+          status: 'PENDING',
+        },
+      }),
+    ]);
+
+    return {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+      data,
+    };
   }
 
   async createTasker(userId: string, dto: CreateTaskerDto) {

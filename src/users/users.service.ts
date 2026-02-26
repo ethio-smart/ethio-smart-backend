@@ -1,10 +1,19 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateTaskerDto } from './dto/create-tasker.dto';
+import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationType } from '@prisma/client';
 
 @Injectable()
 export class UsersService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private notificationsService: NotificationsService,
+  ) {}
 
  async getTaskerById(taskerId: string) {
     const tasker = await this.prisma.tasker.findUnique({
@@ -123,12 +132,24 @@ async getAllTaskers(page = 1, limit = 10) {
 
     if (!tasker) throw new NotFoundException('Tasker not found');
 
-    return this.prisma.tasker.update({
+    const updatedTasker = await this.prisma.tasker.update({
       where: { id: taskerId },
       data: {
         isVerified: true,
         status: 'APPROVED', 
       },
     });
+
+    await this.notificationsService.enqueueNotification({
+      userId: tasker.userId,
+      type: NotificationType.SERVICE_REQUEST,
+      title: 'Tasker profile approved',
+      message: 'Your tasker request has been verified and approved.',
+      data: {
+        taskerId,
+      },
+    });
+
+    return updatedTasker;
   }
 }

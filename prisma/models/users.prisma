@@ -21,6 +21,7 @@ model User {
   bookings         Booking[]
   reviewsGiven     Review[]
   notifications    Notification[]
+  deviceTokens     DeviceToken[]
   reportsSubmitted Report[]
 
   schedules Schedule[]

@@ -7,6 +7,13 @@ async function bootstrap() {
   
   const app = await NestFactory.create(AppModule);
 
+  // ✅ ENABLE CORS
+  app.enableCors({
+    origin: true, // allow all origins (dev only)
+    credentials: true,
+  });
+
+
    const config = new DocumentBuilder()
     .setTitle('Task Marketplace API')
     .setDescription('API documentation for the Task Marketplace backend')

@@ -45,7 +45,7 @@ model ServiceRequest {
   description String
   budget      Float?
   location    String
-  schedule    DateTime?
+  preferedDate    DateTime?
 
   status      RequestStatus @default(PENDING)
 

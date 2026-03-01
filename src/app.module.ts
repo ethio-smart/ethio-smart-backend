@@ -9,6 +9,7 @@ import { PrismaModule } from '../prisma/prisma.module';
 import { CategoriesModule } from './category/category.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PaymentModule } from './payment/payment.module';
+import { RequestModule } from './request/request.module';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { PaymentModule } from './payment/payment.module';
     CategoriesModule,
     NotificationsModule,
     PaymentModule,
+    RequestModule,
   ],
   controllers: [AppController],
   providers: [AppService],

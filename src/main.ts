@@ -9,7 +9,7 @@ async function bootstrap() {
 
   // ✅ ENABLE CORS
   app.enableCors({
-    origin: true, // allow all origins (dev only)
+    origin: true, 
     credentials: true,
   });
 

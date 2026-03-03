@@ -20,6 +20,7 @@
     "test:e2e": "jest --config ./test/jest-e2e.json"
   },
   "dependencies": {
+    "@chroma-core/default-embed": "^0.1.9",
     "@huggingface/transformers": "^3.8.1",
     "@nestjs/axios": "^4.0.1",
     "@nestjs/common": "^11.0.1",

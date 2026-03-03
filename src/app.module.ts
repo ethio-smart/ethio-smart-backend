@@ -10,6 +10,7 @@ import { CategoriesModule } from './category/category.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PaymentModule } from './payment/payment.module';
 import { RequestModule } from './request/request.module';
+import { AiModule } from './ai/ai.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { RequestModule } from './request/request.module';
     NotificationsModule,
     PaymentModule,
     RequestModule,
+    AiModule,
   ],
   controllers: [AppController],
   providers: [AppService],

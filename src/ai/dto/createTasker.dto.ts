@@ -7,14 +7,14 @@ export class CreateTaskerProfileDto {
     example: "Abel Tesfaye",
   })
   @IsString()
-  name: string;
+  name!: string;
 
   @ApiProperty({
     description: "Primary trade or profession",
     example: "Electrician",
   })
   @IsString()
-  profession: string;
+  profession!: string;
 
   @ApiProperty({
     description: "List of practical skills",
@@ -25,26 +25,26 @@ export class CreateTaskerProfileDto {
     ],
   })
   @IsArray()
-  skills: string[];
+  skills!: string[];
 
   @ApiProperty({
     description: "Years of work experience",
     example: "5 years",
   })
   @IsString()
-  experience: string;
+  experience!: string;
 
   @ApiProperty({
     description: "City or area where the tasker works",
     example: "Jimma",
   })
   @IsString()
-  location: string;
+  location!: string;
 
   @ApiProperty({
     description: "Optional description of services",
     example: "Available for home electrical repair and installation",
   })
   @IsString()
-  bio: string;
+  bio!: string;
 }

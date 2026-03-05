@@ -1,9 +1,10 @@
 import { Controller, Post, Body } from "@nestjs/common";
-import { ApiTags } from "@nestjs/swagger";
+import { ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { AiService } from "./ai.service";
 import { ResumeService } from "./resume/resume.service";
 import { CreateTaskerProfileDto } from "./dto/createTasker.dto";
 import { SearchTaskerDto } from "./dto/searchTasker.dto";
+import { ResumeProfileDto } from "./dto/resumeProfile.dto";
 
 @ApiTags("AI")
 @Controller("ai")
@@ -24,7 +25,15 @@ export class AiController {
   }
 
   @Post("resume")
-  async generateResume(@Body() profile: any) {
+  @ApiOkResponse({
+    schema: {
+      example: {
+        resume:
+          "Abel Tesfaye\n\nSummary\n5 years of experience with strengths in house wiring, electrical installation.\n\nSkills\nhouse wiring, electrical installation\n\nProjects\n- Residential apartment wiring project\n\nEducation\nDiploma in Electrical Engineering",
+      },
+    },
+  })
+  async generateResume(@Body() profile: ResumeProfileDto) {
     const resume = await this.resumeService.generateResume(profile);
     return { resume };
   }

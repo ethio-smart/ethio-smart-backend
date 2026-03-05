@@ -1,17 +1,31 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
-import { pipeline } from '@huggingface/transformers';
+import { Injectable, OnModuleInit } from "@nestjs/common";
 
 @Injectable()
 export class EmbeddingsService implements OnModuleInit {
   private extractor: any;
 
+  private async loadPipeline() {
+    process.env.HF_ONNXRUNTIME_NODE = "false";
+
+    const { env, pipeline } = await import("@huggingface/transformers");
+
+    env.allowLocalModels = true;
+    env.useBrowserCache = false;
+    env.backends.onnx = {
+      wasm: { numThreads: 1, proxy: false },
+    };
+
+    return pipeline;
+  }
+
   async onModuleInit() {
-    console.log('Loading embedding model...');
+    console.log("Loading embedding model...");
+    const pipeline = await this.loadPipeline();
     this.extractor = await pipeline(
-      'feature-extraction',
-      'sentence-transformers/all-MiniLM-L6-v2'
+      "feature-extraction",
+      "sentence-transformers/all-MiniLM-L6-v2",
     );
-    console.log('Embedding model loaded');
+    console.log("Embedding model loaded");
   }
 
   async generateEmbedding(text: string): Promise<number[]> {
@@ -29,6 +43,6 @@ export class EmbeddingsService implements OnModuleInit {
       }
     }
 
-    return vector.map(v => v / tokens.length);
+    return vector.map((v) => v / tokens.length);
   }
 }

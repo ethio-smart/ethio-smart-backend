@@ -1,56 +1,29 @@
-import { Controller, Post, Body } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
-import { EmbeddingsService } from './embeddings/embeddings.service';
-import { VectorService } from './vector/vector.service';
-import { ResumeService } from './resume/resume.service';
-import { v4 as uuid } from 'uuid';
+import { Controller, Post, Body } from "@nestjs/common";
+import { ApiTags } from "@nestjs/swagger";
+import { AiService } from "./ai.service";
+import { ResumeService } from "./resume/resume.service";
+import { CreateTaskerProfileDto } from "./dto/createTasker.dto";
+import { SearchTaskerDto } from "./dto/searchTasker.dto";
 
-@ApiTags('AI')
-@Controller('ai')
+@ApiTags("AI")
+@Controller("ai")
 export class AiController {
   constructor(
-    private embeddingsService: EmbeddingsService,
-    private vectorService: VectorService,
-    private resumeService: ResumeService,
+    private readonly aiService: AiService,
+    private readonly resumeService: ResumeService,
   ) {}
 
-  @Post('candidate')
-  async addCandidate(@Body() dto: any) {
-    const id = uuid();
-    const embedding = await this.embeddingsService.generateEmbedding(
-      dto.skills.join(' ') + ' ' + dto.education
-    );
-
-    await this.vectorService.addCandidate(id, embedding, dto);
-
-    return { id, message: 'Candidate stored successfully' };
+  @Post("search-taskers")
+  async semanticSearchTaskers(@Body() dto: SearchTaskerDto) {
+    return this.aiService.semanticSearchTaskers(dto);
   }
 
-  @Post('job')
-  async addJob(@Body() dto: any) {
-    const id = uuid();
-    const embedding = await this.embeddingsService.generateEmbedding(
-      dto.skills.join(' ') + ' ' + dto.description
-    );
-
-    await this.vectorService.addJob(id, embedding, dto);
-
-    return { id, message: 'Job stored successfully' };
+  @Post("match-taskers")
+  async matchTaskersFromProfile(@Body() dto: CreateTaskerProfileDto) {
+    return this.aiService.matchTaskersFromProfile(dto);
   }
 
-  @Post('match-candidates')
-  async matchCandidates(@Body() body: { text: string }) {
-    const embedding = await this.embeddingsService.generateEmbedding(body.text);
-    return this.vectorService.searchCandidates(embedding, 5);
-  }
-
-  @Post('match-jobs')
-  async matchJobs(@Body() body: { text: string }) {
-    const embedding = await this.embeddingsService.generateEmbedding(body.text);
-    return this.vectorService.searchJobs(embedding, 5);
-  }
-
-  @Post('resume')
+  @Post("resume")
   async generateResume(@Body() profile: any) {
     const resume = await this.resumeService.generateResume(profile);
     return { resume };

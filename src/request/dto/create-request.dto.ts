@@ -5,4 +5,5 @@ export class CreateRequestDto {
   location: string;
   preferedDate?: Date;  
   categoryId: string;
+  dynamicData?: Record<string, any>;
 }

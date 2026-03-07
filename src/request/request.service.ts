@@ -23,12 +23,13 @@ export class RequestService {
 
   return this.prisma.serviceRequest.create({
     data: {
-      userId,            // ← this now comes from JWT
+      userId,           
       description: dto.description,
       budget: dto.budget,
       location: dto.location,
       preferedDate: dto.preferedDate,
       categoryId: dto.categoryId,
+      dynamicData: dto.dynamicData,
     },
   });
 }

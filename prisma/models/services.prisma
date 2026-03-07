@@ -48,7 +48,7 @@ model ServiceRequest {
   preferedDate    DateTime?
 
   status      RequestStatus @default(PENDING)
-
+  dynamicData  Json?
   userId      String
   user        User     @relation(fields: [userId], references: [id])
 

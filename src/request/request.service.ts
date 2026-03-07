@@ -13,63 +13,65 @@ export class RequestService {
 
   // POST /requests
   async create(userId: string, dto: CreateRequestDto) {
-    const category = await this.prisma.category.findUnique({
-      where: { id: dto.categoryId },
-    });
+  const category = await this.prisma.category.findUnique({
+    where: { id: dto.categoryId },
+  });
 
-    if (!category) {
-      throw new BadRequestException('Invalid categoryId');
-    }
+  if (!category) {
+    throw new BadRequestException('Invalid categoryId');
+  }
 
-    return this.prisma.serviceRequest.create({
-      data: {
-        userId,
-        description: dto.description,
-        budget: dto.budget,
-        location: dto.location,
-        preferedDate: dto.preferedDate, // updated
-        categoryId: dto.categoryId,
+  return this.prisma.serviceRequest.create({
+    data: {
+      userId,            // ← this now comes from JWT
+      description: dto.description,
+      budget: dto.budget,
+      location: dto.location,
+      preferedDate: dto.preferedDate,
+      categoryId: dto.categoryId,
+    },
+  });
+}
+
+
+// GET /requests?status=&categoryId=
+async browse(params: {
+  status?: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED' | 'CANCELLED';
+  categoryId?: string;
+  userId?: string; // ← add this
+  page?: number;
+  limit?: number;
+}) {
+  const { status, categoryId, userId, page = 1, limit = 10 } = params;
+  const skip = (page - 1) * limit;
+
+  const where: any = {};
+  if (status) where.status = status;
+  if (categoryId) where.categoryId = categoryId;
+  if (userId) where.userId = userId; 
+  const [data, total] = await Promise.all([
+    this.prisma.serviceRequest.findMany({
+      where,
+      include: {
+        category: true,
+        user: true,
+        tasker: true,
       },
-    });
-  }
+      skip,
+      take: limit,
+      orderBy: { createdAt: 'desc' },
+    }),
+    this.prisma.serviceRequest.count({ where }),
+  ]);
 
-  // GET /requests?status=&categoryId=
-  async browse(params: {
-    status?: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED' | 'CANCELLED';
-    categoryId?: string;
-    page?: number;
-    limit?: number;
-  }) {
-    const { status, categoryId, page = 1, limit = 10 } = params;
-    const skip = (page - 1) * limit;
-
-    const where: any = {};
-    if (status) where.status = status;
-    if (categoryId) where.categoryId = categoryId;
-
-    const [data, total] = await Promise.all([
-      this.prisma.serviceRequest.findMany({
-        where,
-        include: {
-          category: true,
-          user: true,
-          tasker: true,
-        },
-        skip,
-        take: limit,
-        orderBy: { createdAt: 'desc' },
-      }),
-      this.prisma.serviceRequest.count({ where }),
-    ]);
-
-    return {
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit),
-      data,
-    };
-  }
+  return {
+    page,
+    limit,
+    total,
+    totalPages: Math.ceil(total / limit),
+    data,
+  };
+}
 
   // PATCH /requests/:id/cancel
   async cancel(userId: string, requestId: string) {

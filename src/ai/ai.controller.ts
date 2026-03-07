@@ -33,20 +33,6 @@ export class AiController {
     return this.aiService.matchTaskersFromProfile(dto);
   }
 
-  @Post("resume")
-  @ApiOkResponse({
-    schema: {
-      example: {
-        resume:
-          "Abel Tesfaye\n\nSummary\n5 years of experience with strengths in house wiring, electrical installation.\n\nSkills\nhouse wiring, electrical installation\n\nProjects\n- Residential apartment wiring project\n\nEducation\nDiploma in Electrical Engineering",
-      },
-    },
-  })
-  async generateResume(@Body() profile: CreateTaskerProfileDto) {
-    const resume = await this.resumeService.generateResume(profile);
-    return { resume };
-  }
-
   @Get("resume/me")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

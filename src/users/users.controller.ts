@@ -1,6 +1,7 @@
-import { Body, Controller,Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller,Get, Param, Patch, Post ,Request ,UseGuards,} from '@nestjs/common';
 import { UsersService } from './users.service';
 import { CreateTaskerDto } from './dto/create-tasker.dto';
+import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 
 @Controller('users')
 export class UsersController {
@@ -16,7 +17,14 @@ export class UsersController {
     return this.usersService.getAllPendingTaskers();
   }
 
-  
+@Get('me')
+@UseGuards(JwtAuthGuard)
+getMe(@Request() req) {
+  console.log(req.user);
+   
+  return this.usersService.getProfile(req.user.userId);
+}
+
   // Create Tasker profile
   @Post(':userId/tasker')
   createTasker(

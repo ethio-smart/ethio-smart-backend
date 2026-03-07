@@ -31,6 +31,37 @@ export class UsersService {
 
     return tasker;
   }
+async getProfile(userId: string) {
+  const user = await this.prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      phone: true,
+      firstName: true,
+      lastName: true,
+      imageurl: true,
+      role: true,
+      isVerified: true,
+      createdAt: true,
+      updatedAt: true,
+
+      tasker: {
+        include: {
+          services: true,
+          reviews: true,
+        },
+      },
+    },
+  });
+
+  if (!user) {
+    throw new NotFoundException('User not found');
+  }
+
+  return user;
+}
+
 async getAllTaskers(page = 1, limit = 10) {
     const skip = (page - 1) * limit;
 

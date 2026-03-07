@@ -2,9 +2,9 @@ import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import { EmbeddingsService } from "./embeddings/embeddings.service";
-import { CreateTaskerProfileDto } from "./dto/createTasker.dto";
-import { SearchTaskerDto } from "./dto/searchTasker.dto";
-import { MatchedTaskerDto } from "./dto/matchTasker.dto";
+import { CreateTaskerProfileDto } from "./dto/create-tasker-profile.dto";
+import { SearchTaskerDto } from "./dto/search-tasker.dto";
+import { MatchedTaskerDto } from "./dto/match-tasker.dto";
 
 type TaskerWithRelations = Prisma.TaskerGetPayload<{
   include: {

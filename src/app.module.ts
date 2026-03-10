@@ -10,9 +10,11 @@ import { CategoriesModule } from './category/category.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PaymentModule } from './payment/payment.module';
 import { RequestModule } from './request/request.module';
+import { AdminModule } from './admin/admin.module';
 
 @Module({
   imports: [
+    AdminModule,
     PrismaModule,
     BookingsModule,
     UsersModule,
@@ -22,6 +24,7 @@ import { RequestModule } from './request/request.module';
     NotificationsModule,
     PaymentModule,
     RequestModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [AppService],

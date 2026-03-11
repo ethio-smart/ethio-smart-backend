@@ -21,16 +21,20 @@ export class OtpService {
         expiresAt: new Date(Date.now() + 10 * 60 * 1000), // 10 minutes
       },
     });
-   // Set up Nodemailer transporter
-    const transporter = nodemailer.createTransport({
-      service: 'Gmail', // or your email provider
-      auth: {
-        user: process.env.EMAIL,          // your email
-        pass: process.env.EMAIL_PASSWORD, // app password or SMTP password
-      },
-        debug: true,
-        logger: true,
-    });
+const transporter = nodemailer.createTransport({
+  host: 'smtp.gmail.com',
+  port: 587,
+  secure: false,
+  family: 4,
+  auth: {
+    user: process.env.EMAIL,
+    pass: process.env.EMAIL_PASSWORD,
+  },
+  connectionTimeout: 10000,
+  greetingTimeout: 10000,
+  socketTimeout: 10000,
+});
+
 
     // Email content
     const mailOptions = {

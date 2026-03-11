@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   Post,
   Req,
@@ -25,6 +26,7 @@ export class AiController {
   ) {}
 
   @Post("search-taskers")
+  @HttpCode(200)
   async semanticSearchTaskers(@Body() dto: SearchTaskerDto) {
     return this.aiService.semanticSearchTaskers(dto);
   }

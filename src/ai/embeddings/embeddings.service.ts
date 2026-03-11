@@ -38,39 +38,83 @@ export class EmbeddingsService implements OnModuleInit {
       return [];
     }
 
-    const output = await this.extractor(normalizedText);
+    const output = await this.extractor(normalizedText, {
+      pooling: "mean",
+      normalize: false,
+    });
 
-    // Mean pooling
-    const tokens = output?.[0];
-    if (!Array.isArray(tokens) || tokens.length === 0) {
+    const vector = this.extractVector(output);
+    if (vector.length === 0) {
       return [];
     }
 
-    const dims = tokens[0]?.length;
-    if (!dims || dims <= 0) {
-      return [];
-    }
-
-    const vector = new Array(dims).fill(0);
-
-    for (const token of tokens) {
-      for (let i = 0; i < dims; i++) {
-        const value = Number(token[i]);
-        if (!Number.isFinite(value)) {
-          throw new Error("Embedding contains non-finite token values");
-        }
-
-        vector[i] += value;
-      }
-    }
-
-    return vector.map((v) => {
-      const averaged = v / tokens.length;
-      if (!Number.isFinite(averaged)) {
+    for (const value of vector) {
+      if (!Number.isFinite(value)) {
         throw new Error("Embedding contains non-finite values");
       }
+    }
 
-      return averaged;
-    });
+    return vector;
+  }
+
+  private extractVector(output: any): number[] {
+    if (!output) {
+      return [];
+    }
+
+    if (Array.isArray(output)) {
+      if (output.length === 0) {
+        return [];
+      }
+
+      if (Array.isArray(output[0])) {
+        return output[0].map((value) => Number(value));
+      }
+
+      return output.map((value) => Number(value));
+    }
+
+    const tensorLike = output as {
+      data?: ArrayLike<number>;
+      dims?: number[];
+      tolist?: () => unknown;
+    };
+
+    if (typeof tensorLike.tolist === "function") {
+      const listed = tensorLike.tolist();
+      if (Array.isArray(listed)) {
+        if (listed.length === 0) {
+          return [];
+        }
+
+        if (Array.isArray(listed[0])) {
+          return (listed[0] as unknown[]).map((value) => Number(value));
+        }
+
+        return listed.map((value) => Number(value));
+      }
+    }
+
+    if (!tensorLike.data || !Array.isArray(tensorLike.dims)) {
+      return [];
+    }
+
+    const data = Array.from(tensorLike.data, (value) => Number(value));
+    const dims = tensorLike.dims;
+
+    if (dims.length === 1) {
+      return data;
+    }
+
+    if (dims.length >= 2) {
+      const hidden = dims[dims.length - 1];
+      if (!hidden || hidden <= 0 || data.length < hidden) {
+        return [];
+      }
+
+      return data.slice(0, hidden);
+    }
+
+    return [];
   }
 }

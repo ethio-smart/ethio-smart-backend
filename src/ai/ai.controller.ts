@@ -13,6 +13,7 @@ import { AiService } from "./ai.service";
 import { ResumeService } from "./resume/resume.service";
 import { CreateTaskerProfileDto } from "./dto/create-tasker-profile.dto";
 import { SearchTaskerDto } from "./dto/search-tasker.dto";
+import { UpsertTaskerProfileDto } from "./dto/upsert-tasker-profile.dto";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 
 @ApiTags("AI")
@@ -31,6 +32,14 @@ export class AiController {
   @Post("match-taskers")
   async matchTaskersFromProfile(@Body() dto: CreateTaskerProfileDto) {
     return this.aiService.matchTaskersFromProfile(dto);
+  }
+
+  @Post("taskers/:userId/profile")
+  async upsertTaskerProfile(
+    @Param("userId") userId: string,
+    @Body() dto: UpsertTaskerProfileDto,
+  ) {
+    return this.aiService.upsertTaskerProfile(userId, dto);
   }
 
   @Get("resume/me")

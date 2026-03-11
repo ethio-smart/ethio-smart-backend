@@ -30,4 +30,29 @@ export class MatchedTaskerDto {
     description: "AI similarity score (0 to 1)",
   })
   similarityScore!: number;
+
+  @ApiProperty({
+    example: 4.7,
+    description: "Tasker rating",
+  })
+  rating!: number;
+
+  @ApiProperty({
+    example: 112,
+    description: "Total number of reviews",
+  })
+  totalReviews!: number;
+
+  @ApiProperty({
+    example: 91.2,
+    description: "Completion rate percentage",
+  })
+  completionRate!: number;
+
+  @ApiProperty({
+    example: 30,
+    description: "Minimum active hourly price, if available",
+    nullable: true,
+  })
+  pricePerHour!: number | null;
 }

@@ -2,6 +2,7 @@ import { Test, TestingModule } from "@nestjs/testing";
 import { AiService } from "./ai.service";
 import { PrismaService } from "../../prisma/prisma.service";
 import { EmbeddingsService } from "./embeddings/embeddings.service";
+import { ResumeService } from "./resume/resume.service";
 
 describe("AiService", () => {
   let service: AiService;
@@ -13,8 +14,14 @@ describe("AiService", () => {
         {
           provide: PrismaService,
           useValue: {
+            $transaction: jest.fn(),
+            $queryRaw: jest.fn(),
             tasker: {
               findMany: jest.fn(),
+            },
+            user: {
+              findUnique: jest.fn(),
+              update: jest.fn(),
             },
           },
         },
@@ -22,6 +29,12 @@ describe("AiService", () => {
           provide: EmbeddingsService,
           useValue: {
             generateEmbedding: jest.fn(),
+          },
+        },
+        {
+          provide: ResumeService,
+          useValue: {
+            generateResume: jest.fn(),
           },
         },
       ],

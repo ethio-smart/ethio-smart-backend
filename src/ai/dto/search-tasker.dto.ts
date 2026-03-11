@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsOptional, IsString, IsNumber } from "class-validator";
+import { IsOptional, IsString, IsNumber, IsBoolean } from "class-validator";
 
 export class SearchTaskerDto {
   @ApiProperty({
@@ -26,4 +26,49 @@ export class SearchTaskerDto {
   @IsOptional()
   @IsNumber()
   limit?: number;
+
+  @ApiProperty({
+    example: true,
+    description: "Filter by current availability",
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  availability?: boolean;
+
+  @ApiProperty({
+    example: 4,
+    description: "Minimum rating",
+    required: false,
+  })
+  @IsOptional()
+  @IsNumber()
+  minRating?: number;
+
+  @ApiProperty({
+    example: 80,
+    description: "Minimum completion rate (percentage)",
+    required: false,
+  })
+  @IsOptional()
+  @IsNumber()
+  minCompletionRate?: number;
+
+  @ApiProperty({
+    example: 20,
+    description: "Minimum hourly price",
+    required: false,
+  })
+  @IsOptional()
+  @IsNumber()
+  minPricePerHour?: number;
+
+  @ApiProperty({
+    example: 80,
+    description: "Maximum hourly price",
+    required: false,
+  })
+  @IsOptional()
+  @IsNumber()
+  maxPricePerHour?: number;
 }

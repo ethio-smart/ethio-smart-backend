@@ -1,77 +1,63 @@
-//////////////////////////////////////////////////////
-// USER
-//////////////////////////////////////////////////////
-
 model User {
-  id         String   @id @default(uuid())
-  firstName  String
-  lastName   String
-  email      String   @unique
-  phone      String?  @unique
-  password   String
-  imageurl   String?
-  role       Role     @default(USER)
-  isVerified Boolean @default(false)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-
-
-  tasker           Tasker?
-  serviceRequests  ServiceRequest[]
+  id               String           @id @default(uuid())
+  firstName        String
+  lastName         String
+  email            String           @unique
+  phone            String?          @unique
+  password         String
+  role             Role             @default(USER)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  isVerified       Boolean          @default(false)
+  imageurl         String?
   bookings         Booking[]
-  reviewsGiven     Review[]
-  notifications    Notification[]
   deviceTokens     DeviceToken[]
-  reportsSubmitted Report[]
-
-  schedules Schedule[]
+  notifications    Notification[]
   refreshTokens    RefreshToken[]
+  reportsSubmitted Report[]
+  reviewsGiven     Review[]
+  schedules        Schedule[]
+  serviceRequests  ServiceRequest[]
+  tasker           Tasker?
 }
+
 model RefreshToken {
-  id        String @id @default(uuid())
-  token     String @unique
+  id        String   @id @default(uuid())
+  token     String   @unique
   userId    String
-  user      User @relation(fields: [userId], references: [id])
   expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id])
 }
+
 model Otp {
   id        String   @id @default(uuid())
   email     String
   code      String
   expiresAt DateTime
-
   createdAt DateTime @default(now())
 }
-//////////////////////////////////////
-// TASKER
-//////////////////////////////////////
 
 model Tasker {
-  id        String   @id @default(uuid())
-
-  userId    String   @unique
-  user      User     @relation(fields: [userId], references: [id])
-
-  status       TaskerStatus @default(PENDING)
-  location     String?
-  bio          String?
-  languages    String[]
-  availability Boolean      @default(true)
-
-  rating        Float       @default(0)
-  totalReviews  Int         @default(0)
-  totalEarnings Float       @default(0)
-  isVerified    Boolean     @default(false)
+  id              String           @id @default(uuid())
+  userId          String           @unique
+  status          TaskerStatus     @default(PENDING)
+  location        String?
+  bio             String?
+  languages       String[]
+  availability    Boolean          @default(true)
+  rating          Float            @default(0)
+  totalReviews    Int              @default(0)
+  totalEarnings   Float            @default(0)
+  isVerified      Boolean          @default(false)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
 
   aiResume     String?
   embedding    Unsupported("vector(384)")?
-
-  services Service[]
-  bookings Booking[]
-  reviews  Review[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
+  
+  bookings        Booking[]
+  reviews         Review[]
+  services        Service[]
   serviceRequests ServiceRequest[]
+  user            User             @relation(fields: [userId], references: [id])
 }

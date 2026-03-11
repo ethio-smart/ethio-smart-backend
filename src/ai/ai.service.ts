@@ -62,14 +62,11 @@ export class AiService {
     });
 
     try {
-      const embedding =
-        await this.embeddingsService.generateEmbedding(profileText);
-
-      if (!Array.isArray(embedding) || embedding.length === 0) {
-        throw new InternalServerErrorException(
-          "Embedding generation returned an empty vector",
-        );
-      }
+      const embedding = this.assertValidEmbedding(
+        await this.embeddingsService.generateEmbedding(profileText),
+        "Tasker profile embedding",
+        true,
+      );
 
       const { firstName, lastName } = this.splitFullName(dto.name);
       const aiResume = dto.generateAiResume
@@ -172,8 +169,9 @@ export class AiService {
     }
 
     const limit = dto.limit ?? 10;
-    const queryEmbedding = await this.embeddingsService.generateEmbedding(
-      dto.query,
+    const queryEmbedding = this.assertValidEmbedding(
+      await this.embeddingsService.generateEmbedding(dto.query),
+      "Search query embedding",
     );
 
     return this.searchTaskersByEmbedding(queryEmbedding, {
@@ -202,8 +200,10 @@ export class AiService {
       .join(" ")
       .trim();
 
-    const profileEmbedding =
-      await this.embeddingsService.generateEmbedding(profileText);
+    const profileEmbedding = this.assertValidEmbedding(
+      await this.embeddingsService.generateEmbedding(profileText),
+      "Profile embedding",
+    );
 
     return this.searchTaskersByEmbedding(profileEmbedding, {
       limit,
@@ -361,6 +361,35 @@ export class AiService {
 
   private toPgVectorLiteral(values: number[]): string {
     return `[${values.join(",")}]`;
+  }
+
+  private assertValidEmbedding(
+    embedding: number[],
+    name: string,
+    isServerSide = false,
+  ): number[] {
+    if (!Array.isArray(embedding) || embedding.length === 0) {
+      if (isServerSide) {
+        throw new InternalServerErrorException(`${name} is empty`);
+      }
+
+      throw new BadRequestException(
+        "Could not derive an embedding from the provided text",
+      );
+    }
+
+    const hasNonFinite = embedding.some((value) => !Number.isFinite(value));
+    if (hasNonFinite) {
+      if (isServerSide) {
+        throw new InternalServerErrorException(
+          `${name} contains invalid values`,
+        );
+      }
+
+      throw new BadRequestException("Search query contains unsupported values");
+    }
+
+    return embedding;
   }
 
   private splitFullName(name: string): { firstName: string; lastName: string } {

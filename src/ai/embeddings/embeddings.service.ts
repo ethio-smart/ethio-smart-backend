@@ -29,20 +29,48 @@ export class EmbeddingsService implements OnModuleInit {
   }
 
   async generateEmbedding(text: string): Promise<number[]> {
-    const output = await this.extractor(text);
+    if (!this.extractor) {
+      throw new Error("Embedding model is not initialized");
+    }
+
+    const normalizedText = text?.trim();
+    if (!normalizedText) {
+      return [];
+    }
+
+    const output = await this.extractor(normalizedText);
 
     // Mean pooling
-    const tokens = output[0];
-    const dims = tokens[0].length;
+    const tokens = output?.[0];
+    if (!Array.isArray(tokens) || tokens.length === 0) {
+      return [];
+    }
+
+    const dims = tokens[0]?.length;
+    if (!dims || dims <= 0) {
+      return [];
+    }
 
     const vector = new Array(dims).fill(0);
 
     for (const token of tokens) {
       for (let i = 0; i < dims; i++) {
-        vector[i] += token[i];
+        const value = Number(token[i]);
+        if (!Number.isFinite(value)) {
+          throw new Error("Embedding contains non-finite token values");
+        }
+
+        vector[i] += value;
       }
     }
 
-    return vector.map((v) => v / tokens.length);
+    return vector.map((v) => {
+      const averaged = v / tokens.length;
+      if (!Number.isFinite(averaged)) {
+        throw new Error("Embedding contains non-finite values");
+      }
+
+      return averaged;
+    });
   }
 }

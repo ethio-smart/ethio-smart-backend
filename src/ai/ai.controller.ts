@@ -44,6 +44,22 @@ export class AiController {
     return this.aiService.upsertTaskerProfile(userId, dto);
   }
 
+  @Post("taskers/me/profile")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  async upsertMyTaskerProfile(
+    @Req() req: { user?: { userId?: string; id?: string } },
+    @Body() dto: UpsertTaskerProfileDto,
+  ) {
+    const userId = req.user?.userId ?? req.user?.id;
+
+    if (!userId) {
+      throw new UnauthorizedException("User context not available");
+    }
+
+    return this.aiService.upsertTaskerProfile(userId, dto);
+  }
+
   @Get("resume/me")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

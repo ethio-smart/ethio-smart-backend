@@ -37,6 +37,16 @@ export class SearchTaskerDto {
   availability?: boolean;
 
   @ApiProperty({
+    example: true,
+    description:
+      "When true, only include verified taskers. Set false to include unverified taskers.",
+    required: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  verifiedOnly?: boolean;
+
+  @ApiProperty({
     example: 4,
     description: "Minimum rating",
     required: false,

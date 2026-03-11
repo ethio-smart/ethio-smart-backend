@@ -36,6 +36,7 @@ export type UpsertTaskerProfileResult = {
 @Injectable()
 export class AiService {
   private readonly logger = new Logger(AiService.name);
+  private readonly upsertTxMaxAttempts = 2;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -75,58 +76,13 @@ export class AiService {
           )
         : undefined;
 
-      const tasker = await this.prisma.$transaction(async (tx) => {
-        const user = await tx.user.findUnique({
-          where: { id: userId },
-          select: { id: true },
-        });
-
-        if (!user) {
-          throw new NotFoundException("User not found");
-        }
-
-        await tx.user.update({
-          where: { id: userId },
-          data: {
-            firstName,
-            lastName,
-          },
-        });
-
-        const taskerRecord = await tx.tasker.upsert({
-          where: { userId },
-          create: {
-            userId,
-            bio: dto.bio,
-            location: dto.location,
-            languages: dto.languages,
-            availability: dto.availability ?? true,
-            rating: dto.rating ?? 0,
-            totalReviews: dto.totalReviews ?? 0,
-            aiResume: aiResume ?? null,
-          },
-          update: {
-            bio: dto.bio,
-            location: dto.location,
-            languages: dto.languages,
-            availability: dto.availability,
-            rating: dto.rating,
-            totalReviews: dto.totalReviews,
-            aiResume,
-          },
-          select: {
-            id: true,
-            userId: true,
-            aiResume: true,
-          },
-        });
-
-        const vectorLiteral = this.toPgVectorLiteral(embedding);
-        await tx.$executeRaw(
-          Prisma.sql`UPDATE "Tasker" SET "embedding" = ${vectorLiteral}::vector WHERE "id" = ${taskerRecord.id}`,
-        );
-
-        return taskerRecord;
+      const tasker = await this.runUpsertTaskerProfileTransactionWithRetry({
+        userId,
+        dto,
+        firstName,
+        lastName,
+        aiResume,
+        embedding,
       });
 
       return {
@@ -178,6 +134,7 @@ export class AiService {
       limit,
       location: dto.location,
       availability: dto.availability,
+      verifiedOnly: dto.verifiedOnly,
       minRating: dto.minRating,
       minCompletionRate: dto.minCompletionRate,
       minPricePerHour: dto.minPricePerHour,
@@ -239,6 +196,7 @@ export class AiService {
       limit: number;
       location?: string;
       availability?: boolean;
+      verifiedOnly?: boolean;
       minRating?: number;
       minCompletionRate?: number;
       minPricePerHour?: number;
@@ -252,10 +210,12 @@ export class AiService {
     const limit = Math.min(Math.max(filters.limit, 1), 50);
     const vectorLiteral = this.toPgVectorLiteral(queryEmbedding);
 
-    const conditions: Prisma.Sql[] = [
-      Prisma.sql`t."embedding" IS NOT NULL`,
-      Prisma.sql`t."isVerified" = true`,
-    ];
+    const conditions: Prisma.Sql[] = [Prisma.sql`t."embedding" IS NOT NULL`];
+
+    const verifiedOnly = filters.verifiedOnly ?? true;
+    if (verifiedOnly) {
+      conditions.push(Prisma.sql`t."isVerified" = true`);
+    }
 
     if (filters.location) {
       conditions.push(
@@ -361,6 +321,111 @@ export class AiService {
 
   private toPgVectorLiteral(values: number[]): string {
     return `[${values.join(",")}]`;
+  }
+
+  private async runUpsertTaskerProfileTransactionWithRetry(params: {
+    userId: string;
+    dto: UpsertTaskerProfileDto;
+    firstName: string;
+    lastName: string;
+    aiResume?: string;
+    embedding: number[];
+  }) {
+    let lastError: unknown;
+
+    for (let attempt = 1; attempt <= this.upsertTxMaxAttempts; attempt++) {
+      try {
+        return await this.prisma.$transaction(
+          async (tx) => {
+            const user = await tx.user.findUnique({
+              where: { id: params.userId },
+              select: { id: true },
+            });
+
+            if (!user) {
+              throw new NotFoundException("User not found");
+            }
+
+            await tx.user.update({
+              where: { id: params.userId },
+              data: {
+                firstName: params.firstName,
+                lastName: params.lastName,
+              },
+            });
+
+            const taskerRecord = await tx.tasker.upsert({
+              where: { userId: params.userId },
+              create: {
+                userId: params.userId,
+                bio: params.dto.bio,
+                location: params.dto.location,
+                languages: params.dto.languages,
+                availability: params.dto.availability ?? true,
+                rating: params.dto.rating ?? 0,
+                totalReviews: params.dto.totalReviews ?? 0,
+                aiResume: params.aiResume ?? null,
+              },
+              update: {
+                bio: params.dto.bio,
+                location: params.dto.location,
+                languages: params.dto.languages,
+                availability: params.dto.availability,
+                rating: params.dto.rating,
+                totalReviews: params.dto.totalReviews,
+                aiResume: params.aiResume,
+              },
+              select: {
+                id: true,
+                userId: true,
+                aiResume: true,
+              },
+            });
+
+            const vectorLiteral = this.toPgVectorLiteral(params.embedding);
+            await tx.$executeRaw(
+              Prisma.sql`UPDATE "Tasker" SET "embedding" = ${vectorLiteral}::vector WHERE "id" = ${taskerRecord.id}`,
+            );
+
+            return taskerRecord;
+          },
+          {
+            maxWait: 10000,
+            timeout: 15000,
+          },
+        );
+      } catch (error) {
+        lastError = error;
+
+        if (
+          !this.isTransactionStartTimeout(error) ||
+          attempt >= this.upsertTxMaxAttempts
+        ) {
+          throw error;
+        }
+
+        this.logger.warn(
+          `Retrying upsertTaskerProfile transaction after start-timeout (attempt ${attempt + 1}/${this.upsertTxMaxAttempts})`,
+        );
+        await this.sleep(300);
+      }
+    }
+
+    throw lastError;
+  }
+
+  private isTransactionStartTimeout(error: unknown): boolean {
+    if (!(error instanceof Error)) {
+      return false;
+    }
+
+    return error.message.includes(
+      "Unable to start a transaction in the given time",
+    );
+  }
+
+  private async sleep(ms: number): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, ms));
   }
 
   private assertValidEmbedding(

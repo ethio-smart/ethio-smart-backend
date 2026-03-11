@@ -43,9 +43,17 @@ export class EmbeddingsService implements OnModuleInit {
       normalize: false,
     });
 
-    const vector = this.extractVector(output);
+    let vector = this.extractVector(output);
+
+    // Fallback for transformer outputs that ignore pooling options in some runtimes.
     if (vector.length === 0) {
-      return [];
+      const rawOutput = await this.extractor(normalizedText);
+      vector = this.extractVector(rawOutput);
+
+      if (vector.length === 0) {
+        const tokenMatrix = this.extractTokenMatrix(rawOutput);
+        vector = this.meanPool(tokenMatrix);
+      }
     }
 
     for (const value of vector) {
@@ -68,7 +76,12 @@ export class EmbeddingsService implements OnModuleInit {
       }
 
       if (Array.isArray(output[0])) {
-        return output[0].map((value) => Number(value));
+        const first = output[0] as unknown[];
+        if (Array.isArray(first[0])) {
+          return (first[0] as unknown[]).map((value) => Number(value));
+        }
+
+        return first.map((value) => Number(value));
       }
 
       return output.map((value) => Number(value));
@@ -116,5 +129,74 @@ export class EmbeddingsService implements OnModuleInit {
     }
 
     return [];
+  }
+
+  private extractTokenMatrix(output: any): number[][] {
+    if (!output) {
+      return [];
+    }
+
+    if (Array.isArray(output) && Array.isArray(output[0])) {
+      const firstBatch = output[0] as unknown[];
+      if (Array.isArray(firstBatch[0])) {
+        return (firstBatch as unknown[][]).map((token) =>
+          token.map((value) => Number(value)),
+        );
+      }
+    }
+
+    const tensorLike = output as {
+      data?: ArrayLike<number>;
+      dims?: number[];
+    };
+
+    if (!tensorLike.data || !Array.isArray(tensorLike.dims)) {
+      return [];
+    }
+
+    const dims = tensorLike.dims;
+    if (dims.length < 3) {
+      return [];
+    }
+
+    const seqLen = dims[dims.length - 2];
+    const hidden = dims[dims.length - 1];
+    const data = Array.from(tensorLike.data, (value) => Number(value));
+
+    if (!seqLen || !hidden || data.length < seqLen * hidden) {
+      return [];
+    }
+
+    const matrix: number[][] = [];
+    for (let tokenIndex = 0; tokenIndex < seqLen; tokenIndex++) {
+      const start = tokenIndex * hidden;
+      matrix.push(data.slice(start, start + hidden));
+    }
+
+    return matrix;
+  }
+
+  private meanPool(tokens: number[][]): number[] {
+    if (!Array.isArray(tokens) || tokens.length === 0) {
+      return [];
+    }
+
+    const dims = tokens[0]?.length ?? 0;
+    if (!dims) {
+      return [];
+    }
+
+    const vector = new Array(dims).fill(0);
+    for (const token of tokens) {
+      if (!Array.isArray(token) || token.length !== dims) {
+        return [];
+      }
+
+      for (let i = 0; i < dims; i++) {
+        vector[i] += Number(token[i]);
+      }
+    }
+
+    return vector.map((value) => value / tokens.length);
   }
 }

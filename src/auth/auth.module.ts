@@ -4,7 +4,7 @@ import { AuthService } from './auth.service';
 import { AuthController } from './auth.controller';
 import { JwtStrategy } from './jwt.strategy';
 import { OtpService } from './otp.service';
-
+import { EmailService } from './email.service'; 
 @Module({
    imports: [
     JwtModule.register({
@@ -12,7 +12,7 @@ import { OtpService } from './otp.service';
       signOptions: { expiresIn: '15m' },
     }),
   ],           
-  providers: [AuthService,OtpService,JwtStrategy],
+  providers: [AuthService,OtpService,JwtStrategy,EmailService],
   controllers: [AuthController]
 })
 export class AuthModule {}

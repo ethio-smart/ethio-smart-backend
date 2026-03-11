@@ -1,14 +1,18 @@
-import { Body, Controller, Get, Patch, Post, Query, Param, Req } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Post, Query, Param, Req, UseGuards } from '@nestjs/common';
 import { RequestService } from './request.service';
 import { CreateRequestDto } from './dto/create-request.dto';
+import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 
 @Controller('requests')
+  
+
 export class RequestController {
   constructor(private readonly requestService: RequestService) {}
-
   @Post()
   create(@Req() req, @Body() dto: CreateRequestDto) {
-    return this.requestService.create(req.user.id, dto);
+    // Use sub from JWT payload if you follow default Passport JWT strategy
+    const userId = req.user.userId;
+    return this.requestService.create(userId, dto);
   }
 
   @Get()
@@ -23,6 +27,16 @@ export class RequestController {
       categoryId,
       page: page ? Number(page) : 1,
       limit: limit ? Number(limit) : 10,
+    });
+  }
+    @Get('me')
+    @UseGuards(JwtAuthGuard)
+  getMyRequests(@Req() req) {
+  
+    return this.requestService.browse({
+      userId: req.user.userId,
+      page: 1,
+      limit: 10,
     });
   }
 

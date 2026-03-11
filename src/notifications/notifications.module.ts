@@ -15,7 +15,8 @@ import { NotificationsController } from './notifications.controller';
       provide: 'NOTIFICATIONS_QUEUE',
       useFactory: () => {
         const connection = {
-          url: process.env.REDIS_URL || 'redis://localhost:6379',
+          url: process.env.REDIS_URL,
+         // url: process.env.REDIS_URL || 'redis://localhost:6379',
         };
         return new Queue('notifications', { connection });
       },

@@ -31,75 +31,38 @@ export class UsersService {
 
     return tasker;
   }
-async getAllTaskers(page = 1, limit = 10) {
-    const skip = (page - 1) * limit;
+async getProfile(userId: string) {
+  const user = await this.prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      phone: true,
+      firstName: true,
+      lastName: true,
+      imageurl: true,
+      role: true,
+      isVerified: true,
+      createdAt: true,
+      updatedAt: true,
 
-    const [data, total] = await Promise.all([
-      this.prisma.tasker.findMany({
-        where: {
-          availability: true,
-          isVerified: true,
-        },
+      tasker: {
         include: {
-          user: true,
           services: true,
+          reviews: true,
         },
-        skip,
-        take: limit,
-        orderBy: {
-          createdAt: 'desc',
-        },
-      }),
-      this.prisma.tasker.count({
-        where: {
-          availability: true,
-          isVerified: true,
-        },
-      }),
-    ]);
+      },
+    },
+  });
 
-    return {
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit),
-      data,
-    };
+  if (!user) {
+    throw new NotFoundException('User not found');
   }
 
-  async getAllPendingTaskers(page = 1, limit = 10) {
-    const skip = (page - 1) * limit;
+  return user;
+}
 
-    const [data, total] = await Promise.all([
-      this.prisma.tasker.findMany({
-        where: {
-          status: 'PENDING',
-        },
-        include: {
-          user: true,
-          services: true,
-        },
-        skip,
-        take: limit,
-        orderBy: {
-          createdAt: 'desc',
-        },
-      }),
-      this.prisma.tasker.count({
-        where: {
-          status: 'PENDING',
-        },
-      }),
-    ]);
 
-    return {
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit),
-      data,
-    };
-  }
 
   async createTasker(userId: string, dto: CreateTaskerDto) {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
@@ -125,31 +88,4 @@ async getAllTaskers(page = 1, limit = 10) {
     });
   }
 
-  async verifyTasker(taskerId: string) {
-    const tasker = await this.prisma.tasker.findUnique({
-      where: { id: taskerId },
-    });
-
-    if (!tasker) throw new NotFoundException('Tasker not found');
-
-    const updatedTasker = await this.prisma.tasker.update({
-      where: { id: taskerId },
-      data: {
-        isVerified: true,
-        status: 'APPROVED', 
-      },
-    });
-
-    await this.notificationsService.enqueueNotification({
-      userId: tasker.userId,
-      type: NotificationType.SERVICE_REQUEST,
-      title: 'Tasker profile approved',
-      message: 'Your tasker request has been verified and approved.',
-      data: {
-        taskerId,
-      },
-    });
-
-    return updatedTasker;
-  }
 }

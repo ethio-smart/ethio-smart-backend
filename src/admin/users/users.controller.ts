@@ -1,0 +1,84 @@
+import {
+  Controller,
+  Get,
+  Patch,
+  Param,
+  Body,
+  UseGuards,
+  Request,
+  NotFoundException,
+} from '@nestjs/common';
+import { UsersService } from './users.service';
+import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
+import { UpdateTaskerDto } from './dto/update-tasker.dto';
+import { UpdateUserDto } from './dto/update-user.dto';
+
+@Controller('admin')
+@UseGuards(JwtAuthGuard) // only authenticated admins
+export class UsersController {
+  constructor(private readonly usersService: UsersService) {}
+
+  // ----------------- USER ENDPOINTS -----------------
+  @Get('users')
+  getAllUsers() {
+    return this.usersService.getAllUsers();
+  }
+
+  @Get('user/:userId')
+  getSingleUser(@Param('userId') userId: string) {
+    return this.usersService.getUserById(userId);
+  }
+
+  @Patch('user/:userId')
+  updateUser(
+    @Param('userId') userId: string,
+    @Body() dto: UpdateUserDto,
+  ) {
+    return this.usersService.updateUser(userId, dto);
+  }
+
+  // ----------------- TASKER ENDPOINTS -----------------
+  @Get('taskers')
+  getAllTaskers() {
+    return this.usersService.getAllTaskers();
+  }
+
+  @Get('taskers/pending')
+  getAllPendingTaskers() {
+    return this.usersService.getAllPendingTaskers();
+  }
+
+  @Get('tasker/:taskerId')
+  getSingleTasker(@Param('taskerId') taskerId: string) {
+    return this.usersService.getTaskerById(taskerId);
+  }
+
+  @Patch('tasker/:taskerId/verify')
+  verifyTasker(@Param('taskerId') taskerId: string) {
+    return this.usersService.verifyTasker(taskerId);
+  }
+
+  @Patch('tasker/:taskerId/reject')
+  rejectTasker(@Param('taskerId') taskerId: string) {
+    return this.usersService.rejectTasker(taskerId);
+  }
+
+  @Patch('tasker/:taskerId/suspend')
+  suspendTasker(@Param('taskerId') taskerId: string) {
+    return this.usersService.suspendTasker(taskerId);
+  }
+
+  @Patch('tasker/:taskerId')
+  updateTasker(
+    @Param('taskerId') taskerId: string,
+    @Body() dto: UpdateTaskerDto,
+  ) {
+    return this.usersService.updateTasker(taskerId, dto);
+  }
+
+  // ----------------- ADMIN PROFILE -----------------
+  @Get('me')
+  getMe(@Request() req) {
+    return this.usersService.getProfile(req.user.userId);
+  }
+}

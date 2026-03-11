@@ -17,7 +17,8 @@ export class NotificationsQueueConsumer
 
   async onModuleInit() {
     const connection = {
-      url: process.env.REDIS_URL || 'redis://localhost:6380',
+      url: process.env.REDIS_URL,
+     // url: process.env.REDIS_URL || 'redis://localhost:6380',
     };
 
     this.worker = new Worker<EnqueueNotificationPayload>(

@@ -49,41 +49,46 @@ async register(registerDto: RegisterDto) {
   };
 }
 
-  async login(loginDto: LoginDto) {
-const user = await this.prisma.user.findFirst({
-  where: {
-    OR: [
-      { email: loginDto.identifier },
-      { phone: loginDto.identifier },
-    ],
-  },
-});
-console.log('LOGIN IDENTIFIER:', loginDto.identifier);
+async login(loginDto: LoginDto) {
+  const user = await this.prisma.user.findFirst({
+    where: {
+      OR: [
+        { email: loginDto.identifier },
+        { phone: loginDto.identifier },
+      ],
+    },
+  });
 
-    if (!user) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    const passwordMatch = await bcrypt.compare(
-      loginDto.password,
-      user.password,
-    );
-
-    if (!passwordMatch) {
-      throw new UnauthorizedException('Invalid credentials');
-    }
-
-    const payload = {
-      sub: user.id,
-      email: user.email,
-      role: user.role,
-    };
-
-    return {
-      access_token: this.jwtService.sign(payload),
-      user,
-    };
+  if (!user) {
+    throw new UnauthorizedException('Invalid credentials');
   }
+
+  // 🚨 BLOCK LOGIN IF NOT VERIFIED
+  if (!user.isVerified) {
+    throw new UnauthorizedException('Please verify your email before logging in');
+  }
+
+  const passwordMatch = await bcrypt.compare(
+    loginDto.password,
+    user.password,
+  );
+
+  if (!passwordMatch) {
+    throw new UnauthorizedException('Invalid credentials');
+  }
+
+  const payload = {
+    sub: user.id,
+    email: user.email,
+    role: user.role,
+  };
+
+  return {
+    access_token: this.jwtService.sign(payload),
+    user,
+  };
+}
+
 
  async verifyRegistration(email: string, code: string) {
   await this.otpService.verify(email, code);

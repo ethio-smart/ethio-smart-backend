@@ -56,13 +56,15 @@ model Tasker {
   location     String?
   bio          String?
   languages    String[]
-  resumeUrl    String?
   availability Boolean      @default(true)
 
   rating        Float       @default(0)
   totalReviews  Int         @default(0)
   totalEarnings Float       @default(0)
   isVerified    Boolean     @default(false)
+
+  aiResume     String?
+  embedding    Unsupported("vector(384)")?
 
   services Service[]
   bookings Booking[]

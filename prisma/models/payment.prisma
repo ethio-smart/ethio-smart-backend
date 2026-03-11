@@ -1,19 +1,11 @@
-
-//////////////////////////////////////
-// PAYMENT
-//////////////////////////////////////
-
 model Payment {
-  id        String   @id @default(uuid())
+  id        String        @id @default(uuid())
   amount    Float
   status    PaymentStatus @default(PENDING)
-  chapaRef  String?  @unique
-
-  bookingId String   @unique
-  booking   Booking  @relation(fields: [bookingId], references: [id])
-
+  chapaRef  String?       @unique
+  bookingId String        @unique
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  booking   Booking       @relation(fields: [bookingId], references: [id])
   refund    Refund?
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
 }

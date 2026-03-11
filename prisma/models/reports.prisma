@@ -1,22 +1,14 @@
-//////////////////////////////////////////////////////
-// REPORT
-//////////////////////////////////////////////////////
-
 model Report {
-  id           String   @id @default(uuid())
-  reason       String
-  description  String?
-
-  status       ReportStatus @default(PENDING)
-  targetType   ReportTargetType
-  targetId     String
-
-  reporterId   String
-  reporter     User     @relation(fields: [reporterId], references: [id])
-
-  bookingId    String?
-  booking      Booking? @relation(fields: [bookingId], references: [id])
-
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id          String           @id @default(uuid())
+  reason      String
+  description String?
+  status      ReportStatus     @default(PENDING)
+  targetType  ReportTargetType
+  targetId    String
+  reporterId  String
+  bookingId   String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  booking     Booking?         @relation(fields: [bookingId], references: [id])
+  reporter    User             @relation(fields: [reporterId], references: [id])
 }

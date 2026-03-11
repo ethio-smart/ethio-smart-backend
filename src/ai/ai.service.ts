@@ -1,0 +1,493 @@
+import {
+  BadRequestException,
+  Injectable,
+  InternalServerErrorException,
+  Logger,
+  NotFoundException,
+} from "@nestjs/common";
+import { Prisma } from "@prisma/client";
+import { PrismaService } from "../../prisma/prisma.service";
+import { EmbeddingsService } from "./embeddings/embeddings.service";
+import { ResumeService } from "./resume/resume.service";
+import { CreateTaskerProfileDto } from "./dto/create-tasker-profile.dto";
+import { SearchTaskerDto } from "./dto/search-tasker.dto";
+import { MatchedTaskerDto } from "./dto/match-tasker.dto";
+import { UpsertTaskerProfileDto } from "./dto/upsert-tasker-profile.dto";
+
+type SemanticTaskerRow = {
+  taskerId: string;
+  name: string;
+  primarySkill: string;
+  experienceYears: number;
+  similarityScore: number;
+  rating: number;
+  totalReviews: number;
+  completionRate: number;
+  pricePerHour: number | null;
+};
+
+export type UpsertTaskerProfileResult = {
+  taskerId: string;
+  userId: string;
+  embeddingDimensions: number;
+  aiResume: string | null;
+};
+
+@Injectable()
+export class AiService {
+  private readonly logger = new Logger(AiService.name);
+  private readonly upsertTxMaxAttempts = 2;
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly embeddingsService: EmbeddingsService,
+    private readonly resumeService: ResumeService,
+  ) {}
+
+  async upsertTaskerProfile(
+    userId: string,
+    dto: UpsertTaskerProfileDto,
+  ): Promise<UpsertTaskerProfileResult> {
+    if (!userId?.trim()) {
+      throw new BadRequestException("A valid userId is required");
+    }
+
+    const profileText = this.buildSemanticProfileText({
+      name: dto.name,
+      bio: dto.bio,
+      languages: dto.languages,
+      services: dto.services,
+      rating: dto.rating,
+      totalReviews: dto.totalReviews,
+      completionRate: dto.completionRate,
+    });
+
+    try {
+      const embedding = this.assertValidEmbedding(
+        await this.embeddingsService.generateEmbedding(profileText),
+        "Tasker profile embedding",
+        true,
+      );
+
+      const { firstName, lastName } = this.splitFullName(dto.name);
+      const aiResume = dto.generateAiResume
+        ? await this.resumeService.generateResume(
+            this.buildResumeProfile(dto, firstName, lastName),
+          )
+        : undefined;
+
+      const tasker = await this.runUpsertTaskerProfileTransactionWithRetry({
+        userId,
+        dto,
+        firstName,
+        lastName,
+        aiResume,
+        embedding,
+      });
+
+      return {
+        taskerId: tasker.id,
+        userId: tasker.userId,
+        embeddingDimensions: embedding.length,
+        aiResume: tasker.aiResume,
+      };
+    } catch (error) {
+      if (
+        error instanceof BadRequestException ||
+        error instanceof NotFoundException ||
+        error instanceof InternalServerErrorException
+      ) {
+        throw error;
+      }
+
+      this.logger.error(
+        `Failed to upsert tasker profile for user ${userId}`,
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw new InternalServerErrorException(
+        "Failed to create or update tasker profile",
+      );
+    }
+  }
+
+  async semanticSearchTaskers(
+    dto: SearchTaskerDto,
+  ): Promise<MatchedTaskerDto[]> {
+    if (
+      dto.maxPricePerHour !== undefined &&
+      dto.minPricePerHour !== undefined
+    ) {
+      if (dto.maxPricePerHour < dto.minPricePerHour) {
+        throw new BadRequestException(
+          "maxPricePerHour must be greater than or equal to minPricePerHour",
+        );
+      }
+    }
+
+    const limit = dto.limit ?? 10;
+    const queryEmbedding = this.assertValidEmbedding(
+      await this.embeddingsService.generateEmbedding(dto.query),
+      "Search query embedding",
+    );
+
+    return this.searchTaskersByEmbedding(queryEmbedding, {
+      limit,
+      location: dto.location,
+      availability: dto.availability,
+      verifiedOnly: dto.verifiedOnly,
+      minRating: dto.minRating,
+      minCompletionRate: dto.minCompletionRate,
+      minPricePerHour: dto.minPricePerHour,
+      maxPricePerHour: dto.maxPricePerHour,
+    });
+  }
+
+  async matchTaskersFromProfile(
+    profile: CreateTaskerProfileDto,
+    limit = 10,
+  ): Promise<MatchedTaskerDto[]> {
+    const profileText = [
+      profile.name,
+      profile.profession,
+      profile.skills.join(" "),
+      profile.experience,
+      profile.location,
+      profile.bio,
+    ]
+      .join(" ")
+      .trim();
+
+    const profileEmbedding = this.assertValidEmbedding(
+      await this.embeddingsService.generateEmbedding(profileText),
+      "Profile embedding",
+    );
+
+    return this.searchTaskersByEmbedding(profileEmbedding, {
+      limit,
+      location: profile.location,
+    });
+  }
+
+  private buildSemanticProfileText(profile: {
+    name: string;
+    bio?: string;
+    languages: string[];
+    services: string[];
+    rating?: number;
+    totalReviews?: number;
+    completionRate?: number;
+  }): string {
+    return [
+      profile.name,
+      profile.bio ?? "",
+      profile.languages.join(" "),
+      profile.services.join(" "),
+      `rating ${profile.rating ?? 0}`,
+      `total reviews ${profile.totalReviews ?? 0}`,
+      `completion rate ${profile.completionRate ?? 0}`,
+    ]
+      .join(" ")
+      .trim();
+  }
+
+  private async searchTaskersByEmbedding(
+    queryEmbedding: number[],
+    filters: {
+      limit: number;
+      location?: string;
+      availability?: boolean;
+      verifiedOnly?: boolean;
+      minRating?: number;
+      minCompletionRate?: number;
+      minPricePerHour?: number;
+      maxPricePerHour?: number;
+    },
+  ): Promise<MatchedTaskerDto[]> {
+    if (!Array.isArray(queryEmbedding) || queryEmbedding.length === 0) {
+      throw new BadRequestException("Query embedding is empty");
+    }
+
+    const limit = Math.min(Math.max(filters.limit, 1), 50);
+    const vectorLiteral = this.toPgVectorLiteral(queryEmbedding);
+
+    const conditions: Prisma.Sql[] = [Prisma.sql`t."embedding" IS NOT NULL`];
+
+    const verifiedOnly = filters.verifiedOnly ?? true;
+    if (verifiedOnly) {
+      conditions.push(Prisma.sql`t."isVerified" = true`);
+    }
+
+    if (filters.location) {
+      conditions.push(
+        Prisma.sql`t."location" ILIKE ${`%${filters.location}%`}`,
+      );
+    }
+
+    if (filters.availability !== undefined) {
+      conditions.push(Prisma.sql`t."availability" = ${filters.availability}`);
+    }
+
+    if (filters.minRating !== undefined) {
+      conditions.push(Prisma.sql`t."rating" >= ${filters.minRating}`);
+    }
+
+    if (filters.minCompletionRate !== undefined) {
+      conditions.push(
+        Prisma.sql`COALESCE((booking_stats.completed_count::float / NULLIF(booking_stats.total_count, 0)) * 100, 0) >= ${filters.minCompletionRate}`,
+      );
+    }
+
+    if (filters.minPricePerHour !== undefined) {
+      conditions.push(
+        Prisma.sql`hourly.hourly_price IS NOT NULL AND hourly.hourly_price >= ${filters.minPricePerHour}`,
+      );
+    }
+
+    if (filters.maxPricePerHour !== undefined) {
+      conditions.push(
+        Prisma.sql`hourly.hourly_price IS NOT NULL AND hourly.hourly_price <= ${filters.maxPricePerHour}`,
+      );
+    }
+
+    const whereClause = Prisma.join(conditions, " AND ");
+
+    try {
+      const rows = await this.prisma.$queryRaw<SemanticTaskerRow[]>(
+        Prisma.sql`
+          SELECT
+            t."id" AS "taskerId",
+            TRIM(CONCAT(u."firstName", ' ', u."lastName")) AS "name",
+            COALESCE(primary_service."categoryName", primary_service."title", 'General') AS "primarySkill",
+            GREATEST(EXTRACT(YEAR FROM AGE(NOW(), t."createdAt"))::int, 0) AS "experienceYears",
+            (1 - (t."embedding" <=> ${vectorLiteral}::vector))::float AS "similarityScore",
+            COALESCE(t."rating", 0)::float AS "rating",
+            COALESCE(t."totalReviews", 0)::int AS "totalReviews",
+            COALESCE((booking_stats.completed_count::float / NULLIF(booking_stats.total_count, 0)) * 100, 0)::float AS "completionRate",
+            hourly.hourly_price::float AS "pricePerHour"
+          FROM "Tasker" t
+          INNER JOIN "User" u ON u."id" = t."userId"
+          LEFT JOIN LATERAL (
+            SELECT
+              s."title" AS "title",
+              c."name" AS "categoryName"
+            FROM "Service" s
+            LEFT JOIN "Category" c ON c."id" = s."categoryId"
+            WHERE s."taskerId" = t."id" AND s."isActive" = true
+            ORDER BY s."createdAt" DESC
+            LIMIT 1
+          ) primary_service ON true
+          LEFT JOIN (
+            SELECT
+              b."taskerId",
+              COUNT(*)::int AS total_count,
+              SUM(CASE WHEN b."status" = 'COMPLETED' THEN 1 ELSE 0 END)::int AS completed_count
+            FROM "Booking" b
+            GROUP BY b."taskerId"
+          ) booking_stats ON booking_stats."taskerId" = t."id"
+          LEFT JOIN (
+            SELECT
+              s."taskerId",
+              MIN(s."price") AS hourly_price
+            FROM "Service" s
+            WHERE s."isActive" = true AND s."priceType" = 'HOURLY'
+            GROUP BY s."taskerId"
+          ) hourly ON hourly."taskerId" = t."id"
+          WHERE ${whereClause}
+          ORDER BY t."embedding" <=> ${vectorLiteral}::vector ASC
+          LIMIT ${limit}
+        `,
+      );
+
+      return rows.map((row) => ({
+        taskerId: row.taskerId,
+        name: row.name,
+        primarySkill: row.primarySkill,
+        experienceYears: Number(row.experienceYears ?? 0),
+        similarityScore: Number(row.similarityScore ?? 0),
+        rating: Number(row.rating ?? 0),
+        totalReviews: Number(row.totalReviews ?? 0),
+        completionRate: Number(row.completionRate ?? 0),
+        pricePerHour:
+          row.pricePerHour === null ? null : Number(row.pricePerHour),
+      }));
+    } catch (error) {
+      this.logger.error(
+        "Semantic tasker search failed",
+        error instanceof Error ? error.stack : String(error),
+      );
+      throw new InternalServerErrorException("Failed to search taskers");
+    }
+  }
+
+  private toPgVectorLiteral(values: number[]): string {
+    return `[${values.join(",")}]`;
+  }
+
+  private async runUpsertTaskerProfileTransactionWithRetry(params: {
+    userId: string;
+    dto: UpsertTaskerProfileDto;
+    firstName: string;
+    lastName: string;
+    aiResume?: string;
+    embedding: number[];
+  }) {
+    let lastError: unknown;
+
+    for (let attempt = 1; attempt <= this.upsertTxMaxAttempts; attempt++) {
+      try {
+        return await this.prisma.$transaction(
+          async (tx) => {
+            const user = await tx.user.findUnique({
+              where: { id: params.userId },
+              select: { id: true },
+            });
+
+            if (!user) {
+              throw new NotFoundException("User not found");
+            }
+
+            await tx.user.update({
+              where: { id: params.userId },
+              data: {
+                firstName: params.firstName,
+                lastName: params.lastName,
+              },
+            });
+
+            const taskerRecord = await tx.tasker.upsert({
+              where: { userId: params.userId },
+              create: {
+                userId: params.userId,
+                bio: params.dto.bio,
+                location: params.dto.location,
+                languages: params.dto.languages,
+                availability: params.dto.availability ?? true,
+                rating: params.dto.rating ?? 0,
+                totalReviews: params.dto.totalReviews ?? 0,
+                aiResume: params.aiResume ?? null,
+              },
+              update: {
+                bio: params.dto.bio,
+                location: params.dto.location,
+                languages: params.dto.languages,
+                availability: params.dto.availability,
+                rating: params.dto.rating,
+                totalReviews: params.dto.totalReviews,
+                aiResume: params.aiResume,
+              },
+              select: {
+                id: true,
+                userId: true,
+                aiResume: true,
+              },
+            });
+
+            const vectorLiteral = this.toPgVectorLiteral(params.embedding);
+            await tx.$executeRaw(
+              Prisma.sql`UPDATE "Tasker" SET "embedding" = ${vectorLiteral}::vector WHERE "id" = ${taskerRecord.id}`,
+            );
+
+            return taskerRecord;
+          },
+          {
+            maxWait: 10000,
+            timeout: 15000,
+          },
+        );
+      } catch (error) {
+        lastError = error;
+
+        if (
+          !this.isTransactionStartTimeout(error) ||
+          attempt >= this.upsertTxMaxAttempts
+        ) {
+          throw error;
+        }
+
+        this.logger.warn(
+          `Retrying upsertTaskerProfile transaction after start-timeout (attempt ${attempt + 1}/${this.upsertTxMaxAttempts})`,
+        );
+        await this.sleep(300);
+      }
+    }
+
+    throw lastError;
+  }
+
+  private isTransactionStartTimeout(error: unknown): boolean {
+    if (!(error instanceof Error)) {
+      return false;
+    }
+
+    return error.message.includes(
+      "Unable to start a transaction in the given time",
+    );
+  }
+
+  private async sleep(ms: number): Promise<void> {
+    await new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  private assertValidEmbedding(
+    embedding: number[],
+    name: string,
+    isServerSide = false,
+  ): number[] {
+    if (!Array.isArray(embedding) || embedding.length === 0) {
+      if (isServerSide) {
+        throw new InternalServerErrorException(`${name} is empty`);
+      }
+
+      throw new BadRequestException(
+        "Could not derive an embedding from the provided text",
+      );
+    }
+
+    const hasNonFinite = embedding.some((value) => !Number.isFinite(value));
+    if (hasNonFinite) {
+      if (isServerSide) {
+        throw new InternalServerErrorException(
+          `${name} contains invalid values`,
+        );
+      }
+
+      throw new BadRequestException("Search query contains unsupported values");
+    }
+
+    return embedding;
+  }
+
+  private splitFullName(name: string): { firstName: string; lastName: string } {
+    const normalized = name.trim().replace(/\s+/g, " ");
+    if (!normalized) {
+      return { firstName: "Tasker", lastName: "" };
+    }
+
+    const [firstName, ...rest] = normalized.split(" ");
+    return {
+      firstName,
+      lastName: rest.join(" "),
+    };
+  }
+
+  private buildResumeProfile(
+    dto: UpsertTaskerProfileDto,
+    firstName: string,
+    lastName: string,
+  ) {
+    const displayName = `${firstName} ${lastName}`.trim();
+    const uniqueSkills = Array.from(
+      new Set([...(dto.languages ?? []), ...(dto.services ?? [])]),
+    );
+
+    return {
+      name: displayName,
+      skills: uniqueSkills,
+      experience: `${dto.completionRate ?? 0}% completion rate`,
+      projects: dto.services
+        .slice(0, 5)
+        .map((service) => `${service} projects`),
+      education: "N/A",
+    };
+  }
+}

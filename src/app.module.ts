@@ -1,16 +1,17 @@
-import { Module } from '@nestjs/common';
-import { AppController } from './app.controller';
-import { AppService } from './app.service';
-import { BookingsModule } from './bookings/bookings.module';
-import { UsersModule } from './users/users.module';
-import { ServicesModule } from './services/services.module';
-import { AuthModule } from './auth/auth.module';
-import { PrismaModule } from '../prisma/prisma.module';
-import { CategoriesModule } from './category/category.module';
-import { NotificationsModule } from './notifications/notifications.module';
-import { PaymentModule } from './payment/payment.module';
-import { RequestModule } from './request/request.module';
-import { AdminModule } from './admin/admin.module';
+import { Module } from "@nestjs/common";
+import { AppController } from "./app.controller";
+import { AppService } from "./app.service";
+import { BookingsModule } from "./bookings/bookings.module";
+import { UsersModule } from "./users/users.module";
+import { ServicesModule } from "./services/services.module";
+import { AuthModule } from "./auth/auth.module";
+import { PrismaModule } from "../prisma/prisma.module";
+import { CategoriesModule } from "./category/category.module";
+import { NotificationsModule } from "./notifications/notifications.module";
+import { PaymentModule } from "./payment/payment.module";
+import { RequestModule } from "./request/request.module";
+import { AiModule } from "./ai/ai.module";
+import { AdminModule } from "./admin/admin.module";
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { AdminModule } from './admin/admin.module';
     NotificationsModule,
     PaymentModule,
     RequestModule,
+    AiModule,
     AdminModule,
   ],
   controllers: [AppController],

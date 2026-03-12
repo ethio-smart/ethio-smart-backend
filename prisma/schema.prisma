@@ -46,6 +46,14 @@ enum PaymentStatus {
   FAILED
 }
 
+enum PayoutStatus {
+PENDING
+PROCESSING
+PAID
+FAILED
+CANCELLED
+}
+
 enum PriceType {
   HOURLY
   DAILY

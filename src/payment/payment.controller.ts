@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Get, Req } from '@nestjs/common';
+import { Controller, Post, Body, Get, Req, Param } from '@nestjs/common';
 import { PaymentService } from '../payment/payment.service';
 
 @Controller('payments')
@@ -14,4 +14,20 @@ export class PaymentsController {
   async verifyPayment(@Body('transactionId') transactionId: string) {
     return this.chapaService.verifyPayment(transactionId);
   }
+  
+  @Get()
+async getAllPayments() {
+  return this.chapaService.getAllPayments();
+}
+
+@Get(':id')
+getPayment(@Param('id') id: string) {
+  return this.chapaService.getPaymentById(id);
+}
+
+  @Get('/booking/:bookingId')
+  getPaymentsByBooking(@Param('bookingId') bookingId: string) {
+    return this.chapaService.getPaymentsByBooking(bookingId);
+  }
+
 }

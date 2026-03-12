@@ -17,25 +17,28 @@ export class PaymentService {
     private readonly prisma: PrismaService,
   ) {}
 
-  async initializePayment(paymentData: any): Promise<any> {
-    const secret = this.chapaConfigService.secretKey;
-    const txRef = this.chapaUtilsService.generateTxRef();
+async initializePayment(paymentData: any): Promise<any> {
+  const secret = this.chapaConfigService.secretKey;
+  const txRef = this.chapaUtilsService.generateTxRef();
 
-    paymentData.tx_ref = txRef;
-    console.log(paymentData.tx_ref);
+  paymentData.tx_ref = txRef;
+paymentData.callback_url = "https://ethio-smart-backend.onrender.com/payments/webhook";
+paymentData.return_url = "https://your-frontend-domain.com/success.html";
 
-    const response = await lastValueFrom(
-      this.httpService.post(
-        'https://api.chapa.co/v1/transaction/initialize',
-        paymentData,
-        {
-          headers: {
-            Authorization: `Bearer ${secret}`,
-          },
+
+  const response = await lastValueFrom(
+    this.httpService.post(
+      'https://api.chapa.co/v1/transaction/initialize',
+      paymentData,
+      {
+        headers: {
+          Authorization: `Bearer ${secret}`,
         },
-      ),
-    );
- await this.prisma.payment.create({
+      },
+    ),
+  );
+
+  await this.prisma.payment.create({
     data: {
       amount: paymentData.amount,
       chapaRef: txRef,
@@ -43,47 +46,27 @@ export class PaymentService {
       status: 'PENDING',
     },
   });
-    return response.data;
-  }
 
-  async verifyPayment(transactionId: string): Promise<any> {
-    const secret = this.chapaConfigService.secretKey;
+  return response.data;
+}
 
-    const response = await lastValueFrom(
-      this.httpService.get(
-        `https://api.chapa.co/v1/transaction/verify/${transactionId}`,
-        {
-          headers: {
-            Authorization: `Bearer ${secret}`,
-          },
+async verifyPayment(txRef: string): Promise<any> {
+  const secret = this.chapaConfigService.secretKey;
+
+  const response = await lastValueFrom(
+    this.httpService.get(
+      `https://api.chapa.co/v1/transaction/verify/${txRef}`,
+      {
+        headers: {
+          Authorization: `Bearer ${secret}`,
         },
-      ),
-    );
+      },
+    ),
+  );
 
-  const payment = response.data.data;
+  return response.data;
+}
 
-  if (payment.status === 'success') {
-    await this.prisma.payment.update({
-      where: {
-        chapaRef: transactionId,
-      },
-      data: {
-        status: 'PAID',
-      },
-    });
-  } else {
-    await this.prisma.payment.update({
-      where: {
-        chapaRef: transactionId,
-      },
-      data: {
-        status: 'FAILED',
-      },
-    });
-  }
-
-    return response.data;
-  }
   /////get payments
   async getAllPayments() {
   return this.prisma.payment.findMany({
@@ -113,6 +96,34 @@ async getPaymentsByBooking(bookingId: string) {
     },
   });
 }
+//////webhook
 
+async handleWebhook(payload: any) {
+  const txRef = payload.tx_ref;
+
+  const verification = await this.verifyPayment(txRef);
+
+  if (verification.data.status === 'success') {
+    await this.prisma.payment.update({
+      where: {
+        chapaRef: txRef,
+      },
+      data: {
+        status: 'PAID',
+      },
+    });
+  } else {
+    await this.prisma.payment.update({
+      where: {
+        chapaRef: txRef,
+      },
+      data: {
+        status: 'FAILED',
+      },
+    });
+  }
+
+  return { message: 'Webhook processed' };
+}
 
 }

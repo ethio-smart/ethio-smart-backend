@@ -25,7 +25,7 @@ import { AdminModule } from "./admin/admin.module";
     NotificationsModule,
     PaymentModule,
     RequestModule,
-    AiModule,
+    //AiModule,
     AdminModule,
   ],
   controllers: [AppController],

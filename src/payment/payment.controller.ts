@@ -30,4 +30,10 @@ getPayment(@Param('id') id: string) {
     return this.chapaService.getPaymentsByBooking(bookingId);
   }
 
+
+  @Post('webhook')
+async chapaWebhook(@Body() payload: any) {
+  return this.chapaService.handleWebhook(payload);
+}
+
 }

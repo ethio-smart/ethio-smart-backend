@@ -62,6 +62,7 @@ export class UsersService {
 
 async verifyTasker(taskerId: string) {
   const tasker = await this.getTaskerById(taskerId);
+console.log("helo");
 
   const [updatedTasker] = await this.prisma.$transaction([
     this.prisma.tasker.update({
@@ -79,14 +80,16 @@ async verifyTasker(taskerId: string) {
       },
     }),
   ]);
+// console.log("hello");
 
-  await this.notificationsService.enqueueNotification({
-    userId: tasker.userId,
-    type: NotificationType.SERVICE_REQUEST,
-    title: 'Tasker approved',
-    message: 'Your tasker profile has been approved.',
-    data: { taskerId },
-  });
+//   await this.notificationsService.enqueueNotification({
+//     userId: tasker.userId,
+//     type: NotificationType.SERVICE_REQUEST,
+//     title: 'Tasker approved',
+//     message: 'Your tasker profile has been approved.',
+//     data: { taskerId },
+//   });
+// console.log("helllo");
 
   return updatedTasker;
 }

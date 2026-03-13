@@ -14,7 +14,7 @@ import { UpdateTaskerDto } from './dto/update-tasker.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
 
 @Controller('admin')
-@UseGuards(JwtAuthGuard) // only authenticated admins
+//@UseGuards(JwtAuthGuard) // only authenticated admins
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 

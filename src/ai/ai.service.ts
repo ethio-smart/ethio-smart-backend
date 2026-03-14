@@ -70,11 +70,9 @@ export class AiService {
       );
 
       const { firstName, lastName } = this.splitFullName(dto.name);
-      const aiResume = dto.generateAiResume
-        ? await this.resumeService.generateResume(
-            this.buildResumeProfile(dto, firstName, lastName),
-          )
-        : undefined;
+      const aiResume = await this.resumeService.generateResume(
+        this.buildResumeProfile(dto, firstName, lastName),
+      );
 
       const tasker = await this.runUpsertTaskerProfileTransactionWithRetry({
         userId,

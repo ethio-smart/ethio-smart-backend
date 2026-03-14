@@ -7,5 +7,6 @@ import { ResumeService } from "./resume/resume.service";
 @Module({
   controllers: [AiController],
   providers: [AiService, EmbeddingsService, ResumeService],
+  exports: [AiService],
 })
 export class AiModule {}

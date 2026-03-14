@@ -25,6 +25,6 @@ async function bootstrap() {
 
   await app.listen(process.env.PORT ?? 3002);
   console.log("access the api http://localhost:3002/");
-  console.log("access the swagger api documentation http://localhost:3002/api");
+  console.log("access the swagger docs http://localhost:3002/api");
 }
 bootstrap();

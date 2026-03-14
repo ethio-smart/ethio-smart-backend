@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -20,6 +21,9 @@ import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 @ApiTags("AI")
 @Controller("ai")
 export class AiController {
+  private readonly allowTaskerTestMetricsEdit =
+    process.env.ALLOW_TASKER_TEST_METRICS_EDIT === "true";
+
   constructor(
     private readonly aiService: AiService,
     private readonly resumeService: ResumeService,
@@ -51,6 +55,8 @@ export class AiController {
     @Req() req: { user?: { userId?: string; id?: string } },
     @Body() dto: UpsertTaskerProfileDto,
   ) {
+    this.assertTaskerMetricUpdateAllowed(dto);
+
     const userId = req.user?.userId ?? req.user?.id;
 
     if (!userId) {
@@ -58,6 +64,19 @@ export class AiController {
     }
 
     return this.aiService.upsertTaskerProfile(userId, dto);
+  }
+
+  private assertTaskerMetricUpdateAllowed(dto: UpsertTaskerProfileDto) {
+    const attemptedMetricUpdate =
+      dto.rating !== undefined ||
+      dto.totalReviews !== undefined ||
+      dto.completionRate !== undefined;
+
+    if (attemptedMetricUpdate && !this.allowTaskerTestMetricsEdit) {
+      throw new BadRequestException(
+        "rating, totalReviews, and completionRate are read-only for taskers. Set ALLOW_TASKER_TEST_METRICS_EDIT=true to allow testing updates.",
+      );
+    }
   }
 
   @Get("resume/me")

@@ -44,7 +44,8 @@ export class UpsertTaskerProfileDto {
   services!: string[];
 
   @ApiPropertyOptional({
-    description: "Current rating",
+    description:
+      "Current rating. Editable in Swagger, but tasker self-update accepts this only when ALLOW_TASKER_TEST_METRICS_EDIT=true.",
     example: 4.8,
   })
   @IsOptional()
@@ -54,7 +55,8 @@ export class UpsertTaskerProfileDto {
   rating?: number;
 
   @ApiPropertyOptional({
-    description: "Total number of reviews",
+    description:
+      "Total number of reviews. Editable in Swagger, but tasker self-update accepts this only when ALLOW_TASKER_TEST_METRICS_EDIT=true.",
     example: 126,
   })
   @IsOptional()
@@ -63,7 +65,8 @@ export class UpsertTaskerProfileDto {
   totalReviews?: number;
 
   @ApiPropertyOptional({
-    description: "Completion rate in percentage, used for semantic context",
+    description:
+      "Completion rate in percentage, used for semantic context. Editable in Swagger, but tasker self-update accepts this only when ALLOW_TASKER_TEST_METRICS_EDIT=true.",
     example: 92,
   })
   @IsOptional()
@@ -89,7 +92,8 @@ export class UpsertTaskerProfileDto {
   availability?: boolean;
 
   @ApiPropertyOptional({
-    description: "When true, generates and stores AI resume",
+    description:
+      "Deprecated toggle. AI resume is generated automatically during profile upsert.",
     example: true,
   })
   @IsOptional()

@@ -94,9 +94,10 @@ export class AiService {
       const { firstName, lastName } = this.splitFullName(dto.name);
 
       if (shouldGenerateAiArtifacts) {
-        aiResume = await this.resumeService.generateResume(
+        const resumePayload = await this.resumeService.generateResume(
           this.buildResumeProfile(dto, firstName, lastName),
         );
+        aiResume = JSON.stringify(resumePayload);
       }
 
       const tasker = await this.runUpsertTaskerProfileTransactionWithRetry({

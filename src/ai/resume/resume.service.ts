@@ -1,90 +1,46 @@
 import {
   BadRequestException,
   Injectable,
-  Logger,
   NotFoundException,
-  OnModuleInit,
 } from "@nestjs/common";
-import { rm } from "node:fs/promises";
-import { join } from "node:path";
 import { PrismaService } from "../../../prisma/prisma.service";
-import {
-  configureTransformersEnv,
-  getTransformersCacheRoot,
-} from "../transformers-env";
 
 type ResumeProfile = {
   name: string;
   skills: string[];
   experience: string;
+  bio?: string;
+  location?: string;
+  languages?: string[];
+  services?: string[];
+  workDelivered?: string[];
+  rating?: number;
+  totalReviews?: number;
+  availability?: boolean;
   projects?: string[];
   education?: string;
 };
 
-@Injectable()
-export class ResumeService implements OnModuleInit {
-  private readonly logger = new Logger(ResumeService.name);
-  private generator: any;
-  private readonly modelId = "Xenova/flan-t5-small";
+export type ResumeJson = {
+  Name: string;
+  Location: string;
+  Summary: string;
+  Experience: string;
+  Services: string[];
+  "Works Delivered": string[];
+  Languages: string[];
+  Rating: string;
+  Availability: string;
+  Skills: string[];
+  Education: string;
+};
 
+@Injectable()
+export class ResumeService {
   constructor(private readonly prisma: PrismaService) {}
 
-  private async loadPipeline() {
-    const { env, pipeline } = await import("@huggingface/transformers");
-
-    configureTransformersEnv(env);
-
-    return pipeline;
-  }
-
-  async onModuleInit() {
-    this.logger.log("Loading resume model...");
-
-    try {
-      const pipeline = await this.loadPipeline();
-      this.generator = await pipeline("text2text-generation", this.modelId);
-      this.logger.log("Resume model loaded");
-      return;
-    } catch (error) {
-      this.logger.warn(
-        `Resume model load failed, retrying after cache cleanup: ${error}`,
-      );
-    }
-
-    await this.cleanupModelCache();
-
-    try {
-      const pipeline = await this.loadPipeline();
-      this.generator = await pipeline("text2text-generation", this.modelId);
-      this.logger.log("Resume model loaded after cache cleanup");
-    } catch (error) {
-      this.generator = null;
-      this.logger.error(
-        `Resume model unavailable. Falling back to template output. ${error}`,
-      );
-    }
-  }
-
-  async generateResume(profile: ResumeProfile) {
-    if (!this.generator) {
-      return this.buildTemplateResume(profile);
-    }
-
-    const prompt = `
-Generate a professional resume:
-
-Name: ${profile.name}
-Skills: ${profile.skills.join(", ")}
-Experience: ${profile.experience} years
-Projects: ${profile.projects?.join(", ") || ""}
-Education: ${profile.education}
-`;
-
-    const output = await this.generator(prompt, {
-      max_new_tokens: 300,
-    });
-
-    return output[0].generated_text;
+  async generateResume(profile: ResumeProfile): Promise<ResumeJson> {
+    return this.buildTemplateResume(profile);
   }
 
   async generateResumeForUser(userId: string) {
@@ -144,44 +100,41 @@ Education: ${profile.education}
     return this.generateResume(profile);
   }
 
-  private async cleanupModelCache() {
-    const cachePath = join(
-      getTransformersCacheRoot(),
-      "hub",
-      "models--Xenova--flan-t5-small",
-    );
+  private buildTemplateResume(profile: ResumeProfile): ResumeJson {
+    const services = Array.isArray(profile?.services) ? profile.services : [];
+    const works = Array.isArray(profile?.workDelivered)
+      ? profile.workDelivered
+      : [];
+    const languages = Array.isArray(profile?.languages)
+      ? profile.languages
+      : [];
+    const summary = profile.bio?.trim()
+      ? profile.bio.trim()
+      : `${profile?.experience || "Less than 1 year"} of experience with strengths in ${services.join(", ") || "service delivery"}.`;
+    const rating =
+      profile.rating !== undefined
+        ? `${profile.rating}/5 from ${profile.totalReviews ?? 0} reviews`
+        : "N/A";
+    const availability =
+      profile.availability !== undefined
+        ? profile.availability
+          ? "Available"
+          : "Unavailable"
+        : "N/A";
 
-    try {
-      await rm(cachePath, { recursive: true, force: true });
-      this.logger.log("Cleared cached resume model files");
-    } catch (error) {
-      this.logger.warn(`Unable to clear cached resume model files: ${error}`);
-    }
-  }
-
-  private buildTemplateResume(profile: ResumeProfile) {
-    const skills = Array.isArray(profile?.skills)
-      ? profile.skills.join(", ")
-      : "";
-    const projects = Array.isArray(profile?.projects)
-      ? profile.projects.map((project: string) => `- ${project}`).join("\n")
-      : "";
-
-    return [
-      `${profile?.name ?? "Candidate"}`,
-      "",
-      "Summary",
-      `${profile?.experience || "N/A"} of experience with strengths in ${skills || "technology and delivery"}.`,
-      "",
-      "Skills",
-      skills || "N/A",
-      "",
-      "Projects",
-      projects || "- N/A",
-      "",
-      "Education",
-      profile?.education ?? "N/A",
-    ].join("\n");
+    return {
+      Name: profile?.name ?? "Candidate",
+      Location: profile?.location ?? "N/A",
+      Summary: summary,
+      Experience: profile?.experience || "Less than 1 year",
+      Services: services,
+      "Works Delivered": works,
+      Languages: languages,
+      Rating: rating,
+      Availability: availability,
+      Skills: Array.isArray(profile?.skills) ? profile.skills : [],
+      Education: profile?.education ?? "N/A",
+    };
   }
 
   private buildProfileFromUser(user: any): ResumeProfile {
@@ -221,6 +174,14 @@ Education: ${profile.education}
       name: fullName || user.email,
       skills,
       experience: `${experienceYears} years`,
+      bio: user.tasker?.bio ?? undefined,
+      location: user.tasker?.location ?? undefined,
+      languages,
+      services: Array.from(new Set([...serviceTitles, ...serviceCategories])),
+      workDelivered: projects,
+      rating: user.tasker?.rating,
+      totalReviews: user.tasker?.totalReviews,
+      availability: user.tasker?.availability,
       projects,
       education: "N/A",
     };
@@ -264,6 +225,14 @@ Education: ${profile.education}
       name: fullName || tasker.user?.email || "Tasker",
       skills,
       experience: `${experienceYears} years`,
+      bio: tasker.bio ?? undefined,
+      location: tasker.location ?? undefined,
+      languages,
+      services: Array.from(new Set([...serviceTitles, ...serviceCategories])),
+      workDelivered: projects,
+      rating: tasker.rating,
+      totalReviews: tasker.totalReviews,
+      availability: tasker.availability,
       projects,
       education: "N/A",
     };

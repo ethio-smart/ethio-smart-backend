@@ -77,8 +77,25 @@ export class AiController {
   @ApiOkResponse({
     schema: {
       example: {
-        resume:
-          "Abel Tesfaye\n\nSummary\n5 years of experience with strengths in house wiring, electrical installation.\n\nSkills\nhouse wiring, electrical installation\n\nProjects\n- Residential apartment wiring project\n\nEducation\nN/A",
+        resume: {
+          Name: "Abel Tesfaye",
+          Location: "Addis Ababa",
+          Summary:
+            "Reliable electrician specializing in house wiring and installation work.",
+          Experience: "5 years",
+          Services: ["House wiring", "Electrical installation"],
+          "Works Delivered": ["Residential apartment wiring project"],
+          Languages: ["Amharic", "English"],
+          Rating: "4.8/5 from 126 reviews",
+          Availability: "Available",
+          Skills: [
+            "House wiring",
+            "Electrical installation",
+            "Amharic",
+            "English",
+          ],
+          Education: "N/A",
+        },
       },
     },
   })
@@ -101,8 +118,25 @@ export class AiController {
   @ApiOkResponse({
     schema: {
       example: {
-        resume:
-          "Abel Tesfaye\n\nSummary\n5 years of experience with strengths in house wiring, electrical installation.\n\nSkills\nhouse wiring, electrical installation\n\nProjects\n- Residential apartment wiring project\n\nEducation\nN/A",
+        resume: {
+          Name: "Abel Tesfaye",
+          Location: "Addis Ababa",
+          Summary:
+            "Reliable electrician specializing in house wiring and installation work.",
+          Experience: "5 years",
+          Services: ["House wiring", "Electrical installation"],
+          "Works Delivered": ["Residential apartment wiring project"],
+          Languages: ["Amharic", "English"],
+          Rating: "4.8/5 from 126 reviews",
+          Availability: "Available",
+          Skills: [
+            "House wiring",
+            "Electrical installation",
+            "Amharic",
+            "English",
+          ],
+          Education: "N/A",
+        },
       },
     },
   })

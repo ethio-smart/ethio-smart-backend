@@ -40,14 +40,6 @@ export class AiController {
     return this.aiService.matchTaskersFromProfile(dto);
   }
 
-  @Post("taskers/:userId/profile")
-  async upsertTaskerProfile(
-    @Param("userId") userId: string,
-    @Body() dto: UpsertTaskerProfileDto,
-  ) {
-    return this.aiService.upsertTaskerProfile(userId, dto);
-  }
-
   @Post("taskers/me/profile")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()

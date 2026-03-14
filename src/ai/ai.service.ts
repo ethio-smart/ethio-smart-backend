@@ -33,6 +33,11 @@ export type UpsertTaskerProfileResult = {
   aiResume: string | null;
 };
 
+type UpsertTaskerProfileOptions = {
+  // Set false to update profile fields without regenerating AI artifacts.
+  generateAiArtifacts?: boolean;
+};
+
 @Injectable()
 export class AiService {
   private readonly logger = new Logger(AiService.name);
@@ -47,6 +52,7 @@ export class AiService {
   async upsertTaskerProfile(
     userId: string,
     dto: UpsertTaskerProfileDto,
+    options: UpsertTaskerProfileOptions = {},
   ): Promise<UpsertTaskerProfileResult> {
     if (!userId?.trim()) {
       throw new BadRequestException("A valid userId is required");
@@ -63,16 +69,35 @@ export class AiService {
     });
 
     try {
-      const embedding = this.assertValidEmbedding(
-        await this.embeddingsService.generateEmbedding(profileText),
-        "Tasker profile embedding",
-        true,
-      );
+      const existingTasker = await this.prisma.tasker.findUnique({
+        where: { userId },
+        select: {
+          isVerified: true,
+        },
+      });
+
+      const shouldGenerateAiArtifacts =
+        options.generateAiArtifacts !== false &&
+        existingTasker?.isVerified === true;
+
+      let embedding: number[] | undefined;
+      let aiResume: string | undefined;
+
+      if (shouldGenerateAiArtifacts) {
+        embedding = this.assertValidEmbedding(
+          await this.embeddingsService.generateEmbedding(profileText),
+          "Tasker profile embedding",
+          true,
+        );
+      }
 
       const { firstName, lastName } = this.splitFullName(dto.name);
-      const aiResume = await this.resumeService.generateResume(
-        this.buildResumeProfile(dto, firstName, lastName),
-      );
+
+      if (shouldGenerateAiArtifacts) {
+        aiResume = await this.resumeService.generateResume(
+          this.buildResumeProfile(dto, firstName, lastName),
+        );
+      }
 
       const tasker = await this.runUpsertTaskerProfileTransactionWithRetry({
         userId,
@@ -86,7 +111,7 @@ export class AiService {
       return {
         taskerId: tasker.id,
         userId: tasker.userId,
-        embeddingDimensions: embedding.length,
+        embeddingDimensions: embedding?.length ?? 0,
         aiResume: tasker.aiResume,
       };
     } catch (error) {
@@ -106,6 +131,51 @@ export class AiService {
         "Failed to create or update tasker profile",
       );
     }
+  }
+
+  async regenerateTaskerAiArtifacts(taskerId: string) {
+    const tasker = await this.prisma.tasker.findUnique({
+      where: { id: taskerId },
+      include: {
+        user: true,
+        services: {
+          include: { category: true },
+          where: { isActive: true },
+        },
+      },
+    });
+
+    if (!tasker) {
+      throw new NotFoundException("Tasker not found");
+    }
+
+    const name = `${tasker.user.firstName ?? ""} ${tasker.user.lastName ?? ""}`
+      .replace(/\s+/g, " ")
+      .trim();
+
+    const serviceTitles = tasker.services
+      .map((service) => service.title)
+      .filter((value): value is string => Boolean(value));
+    const categoryNames = tasker.services
+      .map((service) => service.category?.name)
+      .filter((value): value is string => Boolean(value));
+
+    return this.upsertTaskerProfile(
+      tasker.userId,
+      {
+        name: name || tasker.user.email,
+        bio: tasker.bio ?? undefined,
+        location: tasker.location ?? undefined,
+        languages: tasker.languages ?? [],
+        services: Array.from(new Set([...serviceTitles, ...categoryNames])),
+        rating: tasker.rating,
+        totalReviews: tasker.totalReviews,
+        completionRate: 0,
+      },
+      {
+        generateAiArtifacts: true,
+      },
+    );
   }
 
   async semanticSearchTaskers(
@@ -327,7 +397,7 @@ export class AiService {
     firstName: string;
     lastName: string;
     aiResume?: string;
-    embedding: number[];
+    embedding?: number[];
   }) {
     let lastError: unknown;
 
@@ -380,10 +450,12 @@ export class AiService {
               },
             });
 
-            const vectorLiteral = this.toPgVectorLiteral(params.embedding);
-            await tx.$executeRaw(
-              Prisma.sql`UPDATE "Tasker" SET "embedding" = ${vectorLiteral}::vector WHERE "id" = ${taskerRecord.id}`,
-            );
+            if (params.embedding && params.embedding.length > 0) {
+              const vectorLiteral = this.toPgVectorLiteral(params.embedding);
+              await tx.$executeRaw(
+                Prisma.sql`UPDATE "Tasker" SET "embedding" = ${vectorLiteral}::vector WHERE "id" = ${taskerRecord.id}`,
+              );
+            }
 
             return taskerRecord;
           },

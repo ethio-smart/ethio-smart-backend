@@ -1,23 +1,33 @@
-import { Injectable, NotFoundException, BadRequestException } from '@nestjs/common';
-import { PrismaService } from '../../prisma/prisma.service';
-import { CreateServiceDto } from './dto/create-service.dto';
-import { UpdateServiceDto } from './dto/update-service.dto';
+import {
+  Injectable,
+  NotFoundException,
+  BadRequestException,
+} from "@nestjs/common";
+import { PrismaService } from "../../prisma/prisma.service";
+import { CreateServiceDto } from "./dto/create-service.dto";
+import { UpdateServiceDto } from "./dto/update-service.dto";
+import { AiService } from "../ai/ai.service";
 
 @Injectable()
 export class ServicesService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private aiService: AiService,
+  ) {}
 
   async createService(taskerId: string, dto: CreateServiceDto) {
     const tasker = await this.prisma.tasker.findUnique({
       where: { id: taskerId },
     });
 
-    if (!tasker) throw new NotFoundException('Tasker not found');
+    if (!tasker) throw new NotFoundException("Tasker not found");
     if (!tasker.isVerified) {
-      throw new BadRequestException('Tasker must be verified before adding services');
+      throw new BadRequestException(
+        "Tasker must be verified before adding services",
+      );
     }
 
-    return this.prisma.service.create({
+    const createdService = await this.prisma.service.create({
       data: {
         title: dto.title,
         description: dto.description,
@@ -27,6 +37,9 @@ export class ServicesService {
         taskerId,
       },
     });
+
+    await this.aiService.regenerateTaskerAiArtifacts(taskerId);
+    return createdService;
   }
 
   async getAllServices(page = 1, limit = 10) {
@@ -43,7 +56,7 @@ export class ServicesService {
         },
         skip,
         take: limit,
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: "desc" },
       }),
       this.prisma.service.count({
         where: { isActive: true },
@@ -76,18 +89,30 @@ export class ServicesService {
       where: { id: serviceId },
     });
 
-    if (!service) throw new NotFoundException('Service not found');
+    if (!service) throw new NotFoundException("Service not found");
 
-    return this.prisma.service.update({
+    const updatedService = await this.prisma.service.update({
       where: { id: serviceId },
       data: dto,
     });
+
+    await this.aiService.regenerateTaskerAiArtifacts(service.taskerId);
+    return updatedService;
   }
 
   async deactivateService(serviceId: string) {
-    return this.prisma.service.update({
+    const service = await this.prisma.service.findUnique({
+      where: { id: serviceId },
+    });
+
+    if (!service) throw new NotFoundException("Service not found");
+
+    const deactivatedService = await this.prisma.service.update({
       where: { id: serviceId },
       data: { isActive: false },
     });
+
+    await this.aiService.regenerateTaskerAiArtifacts(service.taskerId);
+    return deactivatedService;
   }
 }

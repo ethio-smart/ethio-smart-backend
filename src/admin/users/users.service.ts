@@ -69,8 +69,7 @@ export class UsersService {
       data: { status: "APPROVED", isVerified: true },
     });
 
-    const profile = await this.buildUpsertProfileDtoFromTasker(taskerId);
-    await this.aiService.upsertTaskerProfile(tasker.userId, profile);
+    await this.aiService.regenerateTaskerAiArtifacts(taskerId);
 
     await this.notificationsService.enqueueNotification({
       userId: tasker.userId,
@@ -101,10 +100,26 @@ export class UsersService {
 
   async updateTasker(taskerId: string, dto: UpdateTaskerDto) {
     await this.getTaskerById(taskerId);
-    return this.prisma.tasker.update({
+    const updated = await this.prisma.tasker.update({
       where: { id: taskerId },
       data: dto,
     });
+
+    const shouldRegenerateAiArtifacts =
+      updated.isVerified &&
+      (dto.bio !== undefined ||
+        dto.location !== undefined ||
+        dto.languages !== undefined ||
+        dto.rating !== undefined ||
+        dto.totalReviews !== undefined ||
+        dto.isVerified === true ||
+        dto.status === "APPROVED");
+
+    if (shouldRegenerateAiArtifacts) {
+      await this.aiService.regenerateTaskerAiArtifacts(taskerId);
+    }
+
+    return updated;
   }
 
   async getProfile(userId: string) {
@@ -114,45 +129,5 @@ export class UsersService {
     });
     if (!user) throw new NotFoundException("User not found");
     return user;
-  }
-
-  private async buildUpsertProfileDtoFromTasker(taskerId: string) {
-    const tasker = await this.prisma.tasker.findUnique({
-      where: { id: taskerId },
-      include: {
-        user: true,
-        services: {
-          include: { category: true },
-          where: { isActive: true },
-        },
-      },
-    });
-
-    if (!tasker) {
-      throw new NotFoundException("Tasker not found");
-    }
-
-    const name = `${tasker.user.firstName ?? ""} ${tasker.user.lastName ?? ""}`
-      .replace(/\s+/g, " ")
-      .trim();
-
-    const serviceTitles = tasker.services
-      .map((service) => service.title)
-      .filter((value): value is string => Boolean(value));
-    const categoryNames = tasker.services
-      .map((service) => service.category?.name)
-      .filter((value): value is string => Boolean(value));
-
-    return {
-      name: name || tasker.user.email,
-      bio: tasker.bio ?? undefined,
-      location: tasker.location ?? undefined,
-      languages: tasker.languages ?? [],
-      services: Array.from(new Set([...serviceTitles, ...categoryNames])),
-      rating: tasker.rating,
-      totalReviews: tasker.totalReviews,
-      completionRate: 0,
-      generateAiResume: true,
-    };
   }
 }

@@ -1,98 +1,243 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Ethio Smart Backend
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Backend API for a task marketplace built with NestJS, Prisma, PostgreSQL, Redis-backed notifications, payments, and AI-assisted tasker matching.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+## Overview
 
-## Description
+This service powers the core marketplace flows for:
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+- user registration, login, OTP verification, and JWT auth
+- tasker profile creation and admin verification
+- service listing and category management
+- booking and service request workflows
+- payment integration
+- notifications with queue processing and Firebase push delivery
+- AI-powered tasker search, embeddings, and resume generation
 
-## Project setup
+Swagger is exposed at `/api` when the server is running.
 
-```bash
-$ npm install
-```
+## Stack
 
-## Compile and run the project
+- NestJS 11
+- Prisma 7
+- PostgreSQL
+- Redis and BullMQ
+- Firebase Admin
+- Hugging Face Transformers for embeddings and resume generation
 
-```bash
-# development
-$ npm run start
+## Main Modules
 
-# watch mode
-$ npm run start:dev
+- `auth`: registration, login, OTP verification, JWT strategy
+- `users`: user profile and tasker profile creation
+- `admin`: admin-side user and tasker management
+- `services`: marketplace service creation and lookup
+- `category`: service categories
+- `bookings`: booking lifecycle
+- `request`: service request flow
+- `payment`: payment initiation and verification
+- `notifications`: queue-backed notifications and FCM push
+- `ai`: semantic search, embeddings, and AI resume generation
 
-# production mode
-$ npm run start:prod
-```
+## Getting Started
 
-## Run tests
+### Prerequisites
 
-```bash
-# unit tests
-$ npm run test
+- Node.js 20+
+- npm
+- PostgreSQL
+- Redis if notifications queue processing is enabled
 
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
-```
-
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+### Install dependencies
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+npm install
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+### Required environment variables
 
-## Resources
+Create a `.env` file with the values your environment needs.
 
-Check out a few resources that may come in handy when working with NestJS:
+```bash
+PORT=3002
+DATABASE_URL=postgresql://user:password@localhost:5432/dbname
+JWT_SECRET=replace-with-a-secure-secret
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+# Redis
+REDIS_URL=redis://localhost:6379
 
-## Support
+# Chapa
+CHAPA_SECRET_KEY=your_chapa_secret_key
+CHAPA_PUBLIC_KEY=your_chapa_public_key
+CHAPA_BASE_URL=https://api.chapa.co
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+# Brevo / email
+BREVO_SMTP_PASS=your_brevo_api_key
 
-## Stay in touch
+# Firebase Cloud Messaging
+FCM_PROJECT_ID=your_firebase_project_id
+FCM_CLIENT_EMAIL=your_firebase_client_email
+FCM_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+```
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+Notes:
 
-## License
+- `DATABASE_URL` is required by Prisma.
+- `JWT_SECRET` is required for auth.
+- `REDIS_URL` is required if BullMQ notification processing is enabled.
+- Firebase variables are required only if you send push notifications.
+- Chapa variables are required only if payment endpoints are used.
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+### Prisma
+
+Generate the Prisma client:
+
+```bash
+npx prisma generate
+```
+
+Run migrations in your target database:
+
+```bash
+npx prisma migrate deploy
+```
+
+For local development, if you are actively changing the schema:
+
+```bash
+npx prisma migrate dev
+```
+
+## Running the App
+
+### Development
+
+```bash
+npm run start:dev
+```
+
+### Production build
+
+```bash
+npm run build
+npm run start:prod
+```
+
+By default the app listens on `PORT` or falls back to `3002`.
+
+Swagger docs are available at:
+
+```text
+http://localhost:3002/api
+```
+
+## AI Features
+
+The AI module supports:
+
+- semantic tasker search using vector similarity
+- tasker profile embedding generation
+- AI resume generation for taskers
+
+Two Hugging Face models are used:
+
+- `sentence-transformers/all-MiniLM-L6-v2`
+- `Xenova/flan-t5-small`
+
+### Model cache behavior
+
+The app uses a shared cache under `.cache/huggingface` at the project root.
+
+This is important because:
+
+- models are pre-downloaded during `npm run build`
+- the runtime AI services read from the same cache location
+- the deployment does not depend on a temporary cache inside `node_modules`
+
+## Scripts
+
+```bash
+npm run build       # prisma generate + nest build + model predownload
+npm run start       # start app
+npm run start:dev   # watch mode
+npm run start:prod  # run compiled app from dist
+npm run lint        # eslint
+npm run test        # unit tests
+npm run test:e2e    # end-to-end tests
+```
+
+## Docker
+
+This repository includes a `Dockerfile` and `docker-compose.yml` for local container-based development.
+
+Start with Docker Compose:
+
+```bash
+docker compose up --build
+```
+
+Current compose setup starts:
+
+- the NestJS API service
+- a PostgreSQL container
+
+Before using it in shared or production-like environments, review and replace any local-only credentials or defaults in `docker-compose.yml`.
+
+## Render Deployment
+
+Use the following settings when deploying to Render:
+
+```bash
+Build command: npm install && npm run build
+Start command: npm run start:prod
+```
+
+Deployment notes:
+
+- `npm run build` compiles the app and runs `postbuild`
+- `postbuild` downloads both Hugging Face models into `.cache/huggingface`
+- the runtime services reuse that same cache location
+- on a fresh build, Render will download the models again
+
+Recommended Render environment variables:
+
+```bash
+NODE_ENV=production
+PORT=10000
+DATABASE_URL=<your_database_url>
+JWT_SECRET=<your_jwt_secret>
+REDIS_URL=<your_redis_url_if_enabled>
+CHAPA_SECRET_KEY=<your_chapa_secret_key_if_used>
+CHAPA_PUBLIC_KEY=<your_chapa_public_key_if_used>
+CHAPA_BASE_URL=https://api.chapa.co
+BREVO_SMTP_PASS=<your_brevo_api_key_if_used>
+FCM_PROJECT_ID=<your_firebase_project_id_if_used>
+FCM_CLIENT_EMAIL=<your_firebase_client_email_if_used>
+FCM_PRIVATE_KEY=<your_firebase_private_key_if_used>
+```
+
+## Data Model Summary
+
+Core roles and flows in the schema include:
+
+- `User` and `Tasker`
+- categories, services, and service requests
+- bookings, reviews, and reports
+- payments, payouts, and refunds
+- notifications and device tokens
+- tasker embeddings and AI resumes
+
+Tasker lifecycle states:
+
+- `PENDING`
+- `APPROVED`
+- `REJECTED`
+- `SUSPENDED`
+
+## Testing
+
+Run the main test suites with:
+
+```bash
+npm run test
+npm run test:e2e
+```

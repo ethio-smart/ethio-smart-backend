@@ -15,12 +15,12 @@ getMe(@Request() req) {
   return this.usersService.getProfile(req.user.userId);
 }
 
-  // Create Tasker profile
-  @Post(':userId/tasker')
+  @Post('tasker')
+  @UseGuards(JwtAuthGuard)
   createTasker(
-    @Param('userId') userId: string,
+    @Request() req,
     @Body() dto: CreateTaskerDto,
   ) {
-    return this.usersService.createTasker(userId, dto);
+    return this.usersService.createTasker(req.user.userId, dto);
   }
 }

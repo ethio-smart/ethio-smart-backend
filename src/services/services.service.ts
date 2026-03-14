@@ -7,27 +7,31 @@ import { UpdateServiceDto } from './dto/update-service.dto';
 export class ServicesService {
   constructor(private prisma: PrismaService) {}
 
-  async createService(taskerId: string, dto: CreateServiceDto) {
-    const tasker = await this.prisma.tasker.findUnique({
-      where: { id: taskerId },
-    });
+async createService(userId: string, dto: CreateServiceDto) {
+  const tasker = await this.prisma.tasker.findUnique({
+    where: { userId },
+  });
 
-    if (!tasker) throw new NotFoundException('Tasker not found');
-    if (!tasker.isVerified) {
-      throw new BadRequestException('Tasker must be verified before adding services');
-    }
+  if (!tasker) throw new NotFoundException('Tasker profile not found');
 
-    return this.prisma.service.create({
-      data: {
-        title: dto.title,
-        description: dto.description,
-        price: dto.price,
-        priceType: dto.priceType,
-        categoryId: dto.categoryId,
-        taskerId,
-      },
-    });
+  if (!tasker.isVerified) {
+    throw new BadRequestException(
+      'Tasker must be verified before adding services',
+    );
   }
+
+  return this.prisma.service.create({
+    data: {
+      title: dto.title,
+      description: dto.description,
+      price: dto.price,
+      priceType: dto.priceType,
+      categoryId: dto.categoryId,
+      taskerId: tasker.id,
+    },
+  });
+}
+
 
   async getAllServices(page = 1, limit = 10) {
     const skip = (page - 1) * limit;

@@ -63,29 +63,28 @@ async getProfile(userId: string) {
 }
 
 
+async createTasker(userId: string, dto: CreateTaskerDto) {
+  const user = await this.prisma.user.findUnique({ where: { id: userId } });
 
-  async createTasker(userId: string, dto: CreateTaskerDto) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw new NotFoundException('User not found');
 
-    if (!user) throw new NotFoundException('User not found');
+  const existingTasker = await this.prisma.tasker.findUnique({
+    where: { userId },
+  });
 
-    const existingTasker = await this.prisma.tasker.findUnique({
-      where: { userId },
-    });
-
-    if (existingTasker) {
-      throw new BadRequestException('User already has a Tasker profile');
-    }
-
-    return this.prisma.tasker.create({
-      data: {
-        userId,
-        location: dto.location,
-        bio: dto.bio,
-        languages: dto.languages,
-        // isVerified stays false by default
-      },
-    });
+  if (existingTasker) {
+    throw new BadRequestException('User already has a Tasker profile');
   }
+
+  return this.prisma.tasker.create({
+    data: {
+      userId,
+      location: dto.location,
+      bio: dto.bio,
+      languages: dto.languages,
+    },
+  });
+}
+
 
 }

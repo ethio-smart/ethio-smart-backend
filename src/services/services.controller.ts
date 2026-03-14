@@ -1,22 +1,22 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards, Request } from '@nestjs/common';
 import { ServicesService } from './services.service';
 import { CreateServiceDto } from './dto/create-service.dto';
 import { UpdateServiceDto } from './dto/update-service.dto';
+import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 
 @Controller('services')
 export class ServicesController {
   constructor(private readonly servicesService: ServicesService) {}
 
-  // Create service for a tasker
-  @Post(':taskerId')
+  @Post()
+  @UseGuards(JwtAuthGuard)
   createService(
-    @Param('taskerId') taskerId: string,
+    @Request() req,
     @Body() dto: CreateServiceDto,
   ) {
-    return this.servicesService.createService(taskerId, dto);
+    return this.servicesService.createService(req.user.userId, dto);
   }
 
-  // Get all services (paginated)
   @Get()
   getAllServices(
     @Query('page') page?: string,
@@ -28,13 +28,11 @@ export class ServicesController {
     );
   }
 
-  // Get services by tasker
   @Get('tasker/:taskerId')
   getServicesByTasker(@Param('taskerId') taskerId: string) {
     return this.servicesService.getServicesByTasker(taskerId);
   }
 
-  // Update service
   @Patch(':serviceId')
   updateService(
     @Param('serviceId') serviceId: string,
@@ -43,7 +41,6 @@ export class ServicesController {
     return this.servicesService.updateService(serviceId, dto);
   }
 
-  // Deactivate service
   @Patch(':serviceId/deactivate')
   deactivateService(@Param('serviceId') serviceId: string) {
     return this.servicesService.deactivateService(serviceId);

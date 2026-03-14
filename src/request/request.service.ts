@@ -12,7 +12,7 @@ export class RequestService {
   constructor(private prisma: PrismaService) {}
 
   // POST /requests
-  async create(userId: string, dto: CreateRequestDto) {
+  async createRequest(userId: string, dto: CreateRequestDto) {
   const category = await this.prisma.category.findUnique({
     where: { id: dto.categoryId },
   });

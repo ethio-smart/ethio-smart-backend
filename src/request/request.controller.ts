@@ -9,10 +9,11 @@ import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 export class RequestController {
   constructor(private readonly requestService: RequestService) {}
   @Post()
-  create(@Req() req, @Body() dto: CreateRequestDto) {
+  @UseGuards(JwtAuthGuard)
+  createRequest(@Req() req, @Body() dto: CreateRequestDto) {
     // Use sub from JWT payload if you follow default Passport JWT strategy
     const userId = req.user.userId;
-    return this.requestService.create(userId, dto);
+    return this.requestService.createRequest(userId, dto);
   }
 
   @Get()

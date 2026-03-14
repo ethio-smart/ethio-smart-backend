@@ -38,26 +38,27 @@ model Otp {
 }
 
 model Tasker {
-  id              String           @id @default(uuid())
-  userId          String           @unique
-  status          TaskerStatus     @default(PENDING)
+  id              String                 @id @default(uuid())
+  userId          String                 @unique
+  status          TaskerStatus           @default(PENDING)
   location        String?
   bio             String?
   languages       String[]
-  availability    Boolean          @default(true)
-  rating          Float            @default(0)
-  totalReviews    Int              @default(0)
-  totalEarnings   Float            @default(0)
-  isVerified      Boolean          @default(false)
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-
-  aiResume     String?
-  embedding    Unsupported("vector(384)")?
-  
+  availability    Boolean                @default(true)
+  rating          Float                  @default(0)
+  totalReviews    Int                    @default(0)
+  totalEarnings   Float                  @default(0)
+  isVerified      Boolean                @default(false)
+  createdAt       DateTime               @default(now())
+  updatedAt       DateTime               @updatedAt
+  aiResume        String?
+  embedding       Unsupported("vector")?
+  cbeAccount      String?
+  resumeUrl       String?
   bookings        Booking[]
+  Payout          Payout[]
   reviews         Review[]
   services        Service[]
   serviceRequests ServiceRequest[]
-  user            User             @relation(fields: [userId], references: [id])
+  user            User                   @relation(fields: [userId], references: [id])
 }

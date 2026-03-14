@@ -8,6 +8,10 @@ import {
 import { rm } from "node:fs/promises";
 import { join } from "node:path";
 import { PrismaService } from "../../../prisma/prisma.service";
+import {
+  configureTransformersEnv,
+  getTransformersCacheRoot,
+} from "../transformers-env";
 
 type ResumeProfile = {
   name: string;
@@ -26,15 +30,9 @@ export class ResumeService implements OnModuleInit {
   constructor(private readonly prisma: PrismaService) {}
 
   private async loadPipeline() {
-    process.env.HF_ONNXRUNTIME_NODE = "false";
-
     const { env, pipeline } = await import("@huggingface/transformers");
 
-    env.allowLocalModels = true;
-    env.useBrowserCache = false;
-    env.backends.onnx = {
-      wasm: { numThreads: 1, proxy: false },
-    };
+    configureTransformersEnv(env);
 
     return pipeline;
   }
@@ -148,13 +146,9 @@ Education: ${profile.education}
 
   private async cleanupModelCache() {
     const cachePath = join(
-      process.cwd(),
-      "node_modules",
-      "@huggingface",
-      "transformers",
-      ".cache",
-      "Xenova",
-      "flan-t5-small",
+      getTransformersCacheRoot(),
+      "hub",
+      "models--Xenova--flan-t5-small",
     );
 
     try {

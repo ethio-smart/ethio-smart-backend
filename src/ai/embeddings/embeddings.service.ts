@@ -1,19 +1,14 @@
 import { Injectable, OnModuleInit } from "@nestjs/common";
+import { configureTransformersEnv } from "../transformers-env";
 
 @Injectable()
 export class EmbeddingsService implements OnModuleInit {
   private extractor: any;
 
   private async loadPipeline() {
-    process.env.HF_ONNXRUNTIME_NODE = "false";
-
     const { env, pipeline } = await import("@huggingface/transformers");
 
-    env.allowLocalModels = true;
-    env.useBrowserCache = false;
-    env.backends.onnx = {
-      wasm: { numThreads: 1, proxy: false },
-    };
+    configureTransformersEnv(env);
 
     return pipeline;
   }

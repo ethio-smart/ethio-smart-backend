@@ -16,6 +16,7 @@ type ResumeProfile = {
   workDelivered?: string[];
   rating?: number;
   totalReviews?: number;
+  usersServed?: number;
   availability?: boolean;
   projects?: string[];
   education?: string;
@@ -30,8 +31,8 @@ export type ResumeJson = {
   "Works Delivered": string[];
   Languages: string[];
   Rating: string;
+  "Users Served": number;
   Availability: string;
-  Skills: string[];
   Education: string;
 };
 
@@ -72,7 +73,15 @@ export class ResumeService {
       );
     }
 
-    const profile = this.buildProfileFromUser(user);
+    const uniqueServedUsers = await this.prisma.booking.groupBy({
+      by: ["userId"],
+      where: {
+        taskerId: user.tasker.id,
+        status: "COMPLETED",
+      },
+    });
+
+    const profile = this.buildProfileFromUser(user, uniqueServedUsers.length);
     return this.generateResume(profile);
   }
 
@@ -96,7 +105,18 @@ export class ResumeService {
       throw new NotFoundException("Tasker not found");
     }
 
-    const profile = this.buildProfileFromTasker(tasker);
+    const uniqueServedUsers = await this.prisma.booking.groupBy({
+      by: ["userId"],
+      where: {
+        taskerId,
+        status: "COMPLETED",
+      },
+    });
+
+    const profile = this.buildProfileFromTasker(
+      tasker,
+      uniqueServedUsers.length,
+    );
     return this.generateResume(profile);
   }
 
@@ -131,13 +151,13 @@ export class ResumeService {
       "Works Delivered": works,
       Languages: languages,
       Rating: rating,
+      "Users Served": profile.usersServed ?? 0,
       Availability: availability,
-      Skills: Array.isArray(profile?.skills) ? profile.skills : [],
       Education: profile?.education ?? "N/A",
     };
   }
 
-  private buildProfileFromUser(user: any): ResumeProfile {
+  private buildProfileFromUser(user: any, usersServed: number): ResumeProfile {
     const fullName = `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim();
 
     const serviceTitles = (user.tasker?.services ?? [])
@@ -165,15 +185,19 @@ export class ResumeService {
       .filter(Boolean);
 
     const experienceYears = Math.max(
-      1,
+      0,
       new Date().getFullYear() -
         new Date(user.tasker?.createdAt ?? user.createdAt).getFullYear(),
     );
+    const experience =
+      experienceYears < 1
+        ? "Less than 1 year"
+        : `${experienceYears} ${experienceYears === 1 ? "year" : "years"}`;
 
     return {
       name: fullName || user.email,
       skills,
-      experience: `${experienceYears} years`,
+      experience,
       bio: user.tasker?.bio ?? undefined,
       location: user.tasker?.location ?? undefined,
       languages,
@@ -181,13 +205,17 @@ export class ResumeService {
       workDelivered: projects,
       rating: user.tasker?.rating,
       totalReviews: user.tasker?.totalReviews,
+      usersServed,
       availability: user.tasker?.availability,
       projects,
       education: "N/A",
     };
   }
 
-  private buildProfileFromTasker(tasker: any): ResumeProfile {
+  private buildProfileFromTasker(
+    tasker: any,
+    usersServed: number,
+  ): ResumeProfile {
     const fullName =
       `${tasker.user?.firstName ?? ""} ${tasker.user?.lastName ?? ""}`.trim();
 
@@ -216,15 +244,19 @@ export class ResumeService {
       .filter(Boolean);
 
     const experienceYears = Math.max(
-      1,
+      0,
       new Date().getFullYear() -
         new Date(tasker.createdAt ?? tasker.user?.createdAt).getFullYear(),
     );
+    const experience =
+      experienceYears < 1
+        ? "Less than 1 year"
+        : `${experienceYears} ${experienceYears === 1 ? "year" : "years"}`;
 
     return {
       name: fullName || tasker.user?.email || "Tasker",
       skills,
-      experience: `${experienceYears} years`,
+      experience,
       bio: tasker.bio ?? undefined,
       location: tasker.location ?? undefined,
       languages,
@@ -232,6 +264,7 @@ export class ResumeService {
       workDelivered: projects,
       rating: tasker.rating,
       totalReviews: tasker.totalReviews,
+      usersServed,
       availability: tasker.availability,
       projects,
       education: "N/A",

@@ -194,6 +194,10 @@ export class AiService {
     }
 
     const limit = dto.limit ?? 10;
+    const explicitLocation = this.normalizeLocation(dto.location);
+    const inferredLocation = this.extractLocationFromQuery(dto.query);
+    const locationFilter = explicitLocation ?? inferredLocation;
+
     const queryEmbedding = this.assertValidEmbedding(
       await this.embeddingsService.generateEmbedding(dto.query),
       "Search query embedding",
@@ -201,7 +205,7 @@ export class AiService {
 
     return this.searchTaskersByEmbedding(queryEmbedding, {
       limit,
-      location: dto.location,
+      location: locationFilter,
       availability: dto.availability,
       verifiedOnly: dto.verifiedOnly,
       minRating: dto.minRating,
@@ -560,5 +564,48 @@ export class AiService {
         .map((service) => `${service} projects`),
       education: "N/A",
     };
+  }
+
+  private normalizeLocation(location?: string): string | undefined {
+    const normalized = location?.trim().replace(/\s+/g, " ");
+    return normalized ? normalized : undefined;
+  }
+
+  private extractLocationFromQuery(query: string): string | undefined {
+    const normalizedQuery = query.trim().replace(/\s+/g, " ");
+    if (!normalizedQuery) {
+      return undefined;
+    }
+
+    const patterns = [
+      /\b(?:in|at|around|near|from)\s+([a-z][a-z\s'-]{1,40}?)(?:\s+(?:town|city))?(?=$|[,.!?;]|\s+(?:for|with|who|that|and|or|to)\b)/i,
+      /\b([a-z][a-z\s'-]{1,40})\s+(?:town|city)\b/i,
+    ];
+
+    for (const pattern of patterns) {
+      const match = normalizedQuery.match(pattern);
+      const candidate = match?.[1];
+      const cleaned = candidate
+        ?.replace(/\b(?:town|city|area)\b/gi, "")
+        .trim()
+        .replace(/\s+/g, " ");
+
+      if (!cleaned) {
+        continue;
+      }
+
+      if (/\d/.test(cleaned)) {
+        continue;
+      }
+
+      const wordCount = cleaned.split(" ").filter(Boolean).length;
+      if (wordCount > 4) {
+        continue;
+      }
+
+      return cleaned;
+    }
+
+    return undefined;
   }
 }

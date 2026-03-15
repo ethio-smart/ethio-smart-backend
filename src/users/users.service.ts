@@ -85,6 +85,37 @@ async createTasker(userId: string, dto: CreateTaskerDto) {
     },
   });
 }
+async getTaskersByCategory(categoryId: string) {
+  return this.prisma.tasker.findMany({
+    where: {
+      services: {
+        some: {
+          categoryId: categoryId,
+          isActive: true,
+        },
+      },
+    },
+    include: {
+      user: {
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          imageurl: true,
+        },
+      },
+      services: {
+        where: {
+          categoryId: categoryId,
+        },
+        include: {
+          category: true,
+        },
+      },
+      reviews: true,
+    },
+  });
+}
 
 
 }

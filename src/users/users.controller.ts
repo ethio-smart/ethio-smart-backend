@@ -23,4 +23,12 @@ getMe(@Request() req) {
   ) {
     return this.usersService.createTasker(req.user.userId, dto);
   }
+
+  @Get('taskers/category/:categoryId')
+getTaskersByCategory(@Param('categoryId') categoryId: string) {
+  return this.usersService.getTaskersByCategory(categoryId);
+}
+
+
+
 }

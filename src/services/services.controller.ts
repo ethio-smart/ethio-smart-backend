@@ -28,10 +28,13 @@ export class ServicesController {
     );
   }
 
-  @Get('tasker/:taskerId')
-  getServicesByTasker(@Param('taskerId') taskerId: string) {
-    return this.servicesService.getServicesByTasker(taskerId);
+  @Get('tasker')
+  @UseGuards(JwtAuthGuard)
+  getServicesByTasker(@Req() req) {
+    const userId = req.user.userId;
+    return this.servicesService.getServicesByTasker(userId);
   }
+
 
   @Patch(':serviceId')
   updateService(

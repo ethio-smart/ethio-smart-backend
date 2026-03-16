@@ -63,16 +63,23 @@ async createService(userId: string, dto: CreateServiceDto) {
     };
   }
 
-  async getServicesByTasker(taskerId: string) {
-    return this.prisma.service.findMany({
+  async getServicesByTasker(userId: string) {
+   const tasker= await this.prisma.tasker.findUnique({
       where: {
-        taskerId,
-        isActive: true,
-      },
-      include: {
-        category: true,
-      },
-    });
+        userId,
+        isVerified: true,
+      }
+      });
+       if (!tasker) {
+        throw new BadRequestException('Invalid tasker');
+       }
+    
+
+     return this.prisma.service.findMany({
+      where:{
+        taskerId: tasker.id
+      }
+     })
   }
 
   async updateService(serviceId: string, dto: UpdateServiceDto) {

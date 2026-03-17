@@ -40,6 +40,13 @@ export class RequestController {
       limit: 10,
     });
   }
+  
+  @Get('tasker/incoming')
+@UseGuards(JwtAuthGuard)
+getIncomingRequests(@Req() req) {
+  return this.requestService.getIncomingRequests(req.user.userId);
+}
+
 
   @Patch(':id/cancel')
   cancel(@Req() req, @Param('id') id: string) {

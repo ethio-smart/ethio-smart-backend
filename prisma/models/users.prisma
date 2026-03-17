@@ -48,7 +48,11 @@ model Tasker {
   bio          String?
   languages    String[]
   resumeUrl    String?
-  cbeAccount   String?
+  bankName          String?
+  bankAccountNumber String?
+  nationalIdNumber  String?
+  certifications    String[]   // URLs or certificate names
+  proposalVideoUrl  String?
   availability Boolean      @default(true)
 
   rating        Float       @default(0)

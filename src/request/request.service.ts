@@ -95,4 +95,28 @@ async browse(params: {
       data: { status: 'CANCELLED' },
     });
   }
+
+  async getIncomingRequests(userId: string) {
+  const tasker = await this.prisma.tasker.findUnique({
+    where: { userId },
+  });
+
+  if (!tasker) {
+    throw new NotFoundException('Tasker profile not found');
+  }
+
+  return this.prisma.serviceRequest.findMany({
+    where: {
+      taskerId: tasker.id,
+    },
+    include: {
+      user: true,
+      category: true,
+    },
+    orderBy: {
+      createdAt: 'desc',
+    },
+  });
+}
+
 }

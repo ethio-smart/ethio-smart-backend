@@ -40,21 +40,33 @@ export class NotificationsService {
     });
   }
 
-  async enqueueNotification(payload: EnqueueNotificationPayload) {
-    // Persist the notification record as unread
-    await this.prisma.notification.create({
-      data: {
-        userId: payload.userId,
-        type: payload.type,
-        message: payload.message,
-      },
-    });
+ async enqueueNotification(payload: EnqueueNotificationPayload) {
+  console.log('[Notification] enqueue start', payload);
 
-    await this.queue.add('send-notification', payload, {
-      removeOnComplete: 1000,
-      removeOnFail: 1000,
-    });
-  }
+  console.log('[Notification] saving notification to DB');
+
+  const notification = await this.prisma.notification.create({
+    data: {
+      userId: payload.userId,
+      type: payload.type,
+      message: payload.message,
+    },
+  });
+
+  console.log('[Notification] notification saved', notification.id);
+
+  console.log('[Notification] adding job to queue');
+
+  const job = await this.queue.add('send-notification', payload, {
+    removeOnComplete: 1000,
+    removeOnFail: 1000,
+  });
+
+  console.log('[Notification] job added to queue', job.id);
+
+  return job;
+}
+
 }
 
 

@@ -17,7 +17,7 @@ import { OllamaProvider } from "./providers/ollama.provider";
       useFactory: (config: ConfigService) => {
         const nodeEnv = config.get<string>("NODE_ENV");
         return nodeEnv === "production"
-          ? new GroqProvider()
+          ? new GroqProvider(config.get<string>("GROQ_API_KEY"))
           : new OllamaProvider();
       },
       inject: [ConfigService],

@@ -2,7 +2,18 @@ import Groq from "groq-sdk";
 import { IAiProvider } from "../interfaces/ai.interface";
 
 export class GroqProvider implements IAiProvider {
-  private client = new Groq({ apiKey: process.env.GROQ_API_KEY });
+  private readonly client: Groq;
+
+  constructor(apiKey?: string) {
+    const normalizedApiKey = apiKey?.trim();
+    if (!normalizedApiKey) {
+      throw new Error(
+        "GROQ_API_KEY is required when NODE_ENV=production. Set it in your deployment environment.",
+      );
+    }
+
+    this.client = new Groq({ apiKey: normalizedApiKey });
+  }
 
   async chat(prompt: string) {
     const res = await this.client.chat.completions.create({

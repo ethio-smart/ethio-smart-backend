@@ -12,7 +12,6 @@ async function download() {
 
   console.log(`Pre-downloading models into ${cacheRoot}...`);
 
-  await pipeline("text2text-generation", "Xenova/flan-t5-small");
   await pipeline(
     "feature-extraction",
     "sentence-transformers/all-MiniLM-L6-v2",

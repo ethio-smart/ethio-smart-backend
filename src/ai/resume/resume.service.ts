@@ -1,9 +1,12 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
+  InternalServerErrorException,
   NotFoundException,
 } from "@nestjs/common";
 import { PrismaService } from "../../../prisma/prisma.service";
+import { IAiProvider } from "../interfaces/ai.interface";
 
 type ResumeProfile = {
   name: string;
@@ -38,21 +41,45 @@ export type ResumeJson = {
 
 @Injectable()
 export class ResumeService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject("AI_SERVICE") private readonly aiProvider: IAiProvider,
+  ) {}
 
   async generateResume(profile: ResumeProfile): Promise<ResumeJson> {
-    return this.buildTemplateResume(profile);
+    const prompt = this.buildResumePrompt(profile);
+    const modelResponse = await this.aiProvider.chat(prompt);
+    return this.parseAndNormalizeResumeJson(modelResponse, profile);
   }
 
   async generateResumeForUser(userId: string) {
     const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      include: {
+      select: {
+        id: true,
+        email: true,
+        firstName: true,
+        lastName: true,
+        createdAt: true,
         tasker: {
-          include: {
+          select: {
+            id: true,
+            bio: true,
+            location: true,
+            languages: true,
+            rating: true,
+            totalReviews: true,
+            availability: true,
+            createdAt: true,
             services: {
-              include: {
-                category: true,
+              select: {
+                title: true,
+                description: true,
+                category: {
+                  select: {
+                    name: true,
+                  },
+                },
               },
               orderBy: {
                 createdAt: "desc",
@@ -88,11 +115,32 @@ export class ResumeService {
   async generateResumeForTasker(taskerId: string) {
     const tasker = await this.prisma.tasker.findUnique({
       where: { id: taskerId },
-      include: {
-        user: true,
+      select: {
+        id: true,
+        createdAt: true,
+        bio: true,
+        location: true,
+        languages: true,
+        rating: true,
+        totalReviews: true,
+        availability: true,
+        user: {
+          select: {
+            email: true,
+            firstName: true,
+            lastName: true,
+            createdAt: true,
+          },
+        },
         services: {
-          include: {
-            category: true,
+          select: {
+            title: true,
+            description: true,
+            category: {
+              select: {
+                name: true,
+              },
+            },
           },
           orderBy: {
             createdAt: "desc",
@@ -120,41 +168,197 @@ export class ResumeService {
     return this.generateResume(profile);
   }
 
-  private buildTemplateResume(profile: ResumeProfile): ResumeJson {
-    const services = Array.isArray(profile?.services) ? profile.services : [];
-    const works = Array.isArray(profile?.workDelivered)
-      ? profile.workDelivered
-      : [];
-    const languages = Array.isArray(profile?.languages)
-      ? profile.languages
-      : [];
-    const summary = profile.bio?.trim()
-      ? profile.bio.trim()
-      : `${profile?.experience || "Less than 1 year"} of experience with strengths in ${services.join(", ") || "service delivery"}.`;
-    const rating =
+  private buildResumePrompt(profile: ResumeProfile): string {
+    const payload = {
+      name: profile.name,
+      skills: profile.skills,
+      experience: profile.experience,
+      bio: profile.bio ?? null,
+      location: profile.location ?? null,
+      languages: profile.languages ?? [],
+      services: profile.services ?? [],
+      workDelivered: profile.workDelivered ?? [],
+      rating: profile.rating ?? null,
+      totalReviews: profile.totalReviews ?? null,
+      usersServed: profile.usersServed ?? 0,
+      availability: profile.availability ?? null,
+      projects: profile.projects ?? [],
+      education: profile.education ?? null,
+    };
+
+    return [
+      "Generate a professional tasker resume as JSON.",
+      "Return only valid JSON, with no markdown, no prose, and no code fences.",
+      "Use exactly this schema and keys:",
+      "{",
+      '  "Name": "string",',
+      '  "Location": "string",',
+      '  "Summary": "string",',
+      '  "Experience": "string",',
+      '  "Services": ["string"],',
+      '  "Works Delivered": ["string"],',
+      '  "Languages": ["string"],',
+      '  "Rating": "string",',
+      '  "Users Served": number,',
+      '  "Availability": "Available|Unavailable|N/A",',
+      '  "Education": "string"',
+      "}",
+      "Rules:",
+      "- Keep facts aligned with the input profile.",
+      "- If data is missing, use sensible defaults (for example N/A).",
+      "- Do not add extra keys.",
+      "Profile data:",
+      JSON.stringify(payload),
+    ].join("\n");
+  }
+
+  private parseAndNormalizeResumeJson(
+    modelResponse: string,
+    profile: ResumeProfile,
+  ): ResumeJson {
+    const raw = (modelResponse ?? "").trim();
+    const candidatePayloads: string[] = [];
+
+    if (raw) {
+      candidatePayloads.push(raw);
+
+      if (raw.startsWith("```")) {
+        const lines = raw.split("\n");
+        if (lines.length >= 3) {
+          const inner = lines.slice(1, -1).join("\n").trim();
+          if (inner) {
+            candidatePayloads.push(inner);
+          }
+        }
+      }
+
+      const firstBraceIndex = raw.indexOf("{");
+      const lastBraceIndex = raw.lastIndexOf("}");
+      if (
+        firstBraceIndex >= 0 &&
+        lastBraceIndex > firstBraceIndex &&
+        lastBraceIndex <= raw.length - 1
+      ) {
+        const objectSlice = raw.slice(firstBraceIndex, lastBraceIndex + 1);
+        candidatePayloads.push(objectSlice);
+      }
+    }
+
+    for (const candidate of candidatePayloads) {
+      try {
+        const parsed = JSON.parse(candidate) as Record<string, unknown>;
+        return this.normalizeResumeJson(parsed, profile);
+      } catch {
+        // Try next candidate representation.
+      }
+    }
+
+    throw new InternalServerErrorException(
+      "AI provider returned an invalid resume JSON response",
+    );
+  }
+
+  private normalizeResumeJson(
+    value: Record<string, unknown>,
+    profile: ResumeProfile,
+  ): ResumeJson {
+    const fallbackServices = this.toStringArray(profile.services);
+    const fallbackWorks = this.toStringArray(profile.workDelivered);
+    const fallbackLanguages = this.toStringArray(profile.languages);
+
+    const ratingFallback =
       profile.rating !== undefined
         ? `${profile.rating}/5 from ${profile.totalReviews ?? 0} reviews`
         : "N/A";
-    const availability =
-      profile.availability !== undefined
-        ? profile.availability
-          ? "Available"
-          : "Unavailable"
-        : "N/A";
+
+    const availabilityFallback =
+      profile.availability === true
+        ? "Available"
+        : profile.availability === false
+          ? "Unavailable"
+          : "N/A";
 
     return {
-      Name: profile?.name ?? "Candidate",
-      Location: profile?.location ?? "N/A",
-      Summary: summary,
-      Experience: profile?.experience || "Less than 1 year",
-      Services: services,
-      "Works Delivered": works,
-      Languages: languages,
-      Rating: rating,
-      "Users Served": profile.usersServed ?? 0,
-      Availability: availability,
-      Education: profile?.education ?? "N/A",
+      Name: this.toStringValue(value["Name"], profile.name || "Candidate"),
+      Location: this.toStringValue(
+        value["Location"],
+        profile.location ?? "N/A",
+      ),
+      Summary: this.toStringValue(
+        value["Summary"],
+        profile.bio?.trim() ||
+          `${profile.experience || "Less than 1 year"} of experience with strengths in ${fallbackServices.join(", ") || "service delivery"}.`,
+      ),
+      Experience: this.toStringValue(
+        value["Experience"],
+        profile.experience || "Less than 1 year",
+      ),
+      Services: this.toStringArray(value["Services"], fallbackServices),
+      "Works Delivered": this.toStringArray(
+        value["Works Delivered"],
+        fallbackWorks,
+      ),
+      Languages: this.toStringArray(value["Languages"], fallbackLanguages),
+      Rating: this.toStringValue(value["Rating"], ratingFallback),
+      "Users Served": this.toNumberValue(
+        value["Users Served"],
+        profile.usersServed ?? 0,
+      ),
+      Availability: this.normalizeAvailability(
+        this.toStringValue(value["Availability"], availabilityFallback),
+      ),
+      Education: this.toStringValue(
+        value["Education"],
+        profile.education ?? "N/A",
+      ),
     };
+  }
+
+  private toStringValue(value: unknown, fallback: string): string {
+    if (typeof value === "string") {
+      const trimmed = value.trim();
+      if (trimmed.length > 0) {
+        return trimmed;
+      }
+    }
+    return fallback;
+  }
+
+  private toStringArray(value: unknown, fallback: string[] = []): string[] {
+    if (!Array.isArray(value)) {
+      return fallback;
+    }
+
+    return value
+      .filter((item): item is string => typeof item === "string")
+      .map((item) => item.trim())
+      .filter((item) => item.length > 0);
+  }
+
+  private toNumberValue(value: unknown, fallback: number): number {
+    if (typeof value === "number" && Number.isFinite(value)) {
+      return value;
+    }
+
+    if (typeof value === "string") {
+      const parsed = Number(value);
+      if (Number.isFinite(parsed)) {
+        return parsed;
+      }
+    }
+
+    return fallback;
+  }
+
+  private normalizeAvailability(value: string): string {
+    const normalized = value.trim().toLowerCase();
+    if (normalized === "available") {
+      return "Available";
+    }
+    if (normalized === "unavailable") {
+      return "Unavailable";
+    }
+    return "N/A";
   }
 
   private buildProfileFromUser(user: any, usersServed: number): ResumeProfile {

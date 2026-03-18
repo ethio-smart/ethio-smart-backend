@@ -3,4 +3,5 @@ node_modules
 /.cache
 /generated/prisma
 .env
+.env.local
 /src/generated

@@ -138,10 +138,14 @@ The AI module supports:
 - tasker profile embedding generation
 - AI resume generation for taskers
 
-Two Hugging Face models are used:
+Provider selection for text generation:
+
+- Local development: Ollama (`qwen3:4b`)
+- Production: Groq (`llama-3.3-70b-versatile`)
+
+Hugging Face model used for embeddings:
 
 - `sentence-transformers/all-MiniLM-L6-v2`
-- `Xenova/flan-t5-small`
 
 ### Model cache behavior
 
@@ -194,9 +198,9 @@ Start command: npm run start:prod
 Deployment notes:
 
 - `npm run build` compiles the app and runs `postbuild`
-- `postbuild` downloads both Hugging Face models into `.cache/huggingface`
+- `postbuild` downloads the Hugging Face embedding model into `.cache/huggingface`
 - the runtime services reuse that same cache location
-- on a fresh build, Render will download the models again
+- on a fresh build, Render will download the embedding model again
 
 Recommended Render environment variables:
 

@@ -1,5 +1,5 @@
 import { Module } from "@nestjs/common";
-import { ConfigService } from "@nestjs/config";
+import { ConfigModule, ConfigService } from "@nestjs/config";
 import { AiService } from "./ai.service";
 import { AiController } from "./ai.controller";
 import { EmbeddingsService } from "./embeddings/embeddings.service";
@@ -9,12 +9,14 @@ import { GroqProvider } from "./providers/groq.provider";
 import { OllamaProvider } from "./providers/ollama.provider";
 
 @Module({
+  imports: [ConfigModule],
   controllers: [AiController],
   providers: [
     {
       provide: "AI_SERVICE",
       useFactory: (config: ConfigService) => {
-        return config.get("NODE_ENV") === "production"
+        const nodeEnv = config.get<string>("NODE_ENV");
+        return nodeEnv === "production"
           ? new GroqProvider()
           : new OllamaProvider();
       },

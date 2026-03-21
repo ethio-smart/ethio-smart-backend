@@ -4,7 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { BookingStatus } from '@prisma/client';
+import { BookingStatus, RequestStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateBookingDto } from './dto/create-booking.dto';
 import { PaymentService } from '../payment/payment.service';
@@ -34,11 +34,37 @@ export class BookingsService {
     });
 
     if (existingBooking) {
-      throw new BadRequestException('This request is already booked');
+      // Booking is created by the "first accept wins" flow.
+      // If the client calls this endpoint again, return the existing booking.
+      return existingBooking;
+    }
+
+    if (request.status !== RequestStatus.ACCEPTED) {
+      throw new BadRequestException(
+        'Booking can only be created after a tasker accepts your request',
+      );
+    }
+
+    // Prefer the client-provided taskerId, but fall back to the accepted invitation.
+    const taskerIdFromInvitation = dto.taskerId
+      ? dto.taskerId
+      : (
+          await this.prisma.taskerRequestInvitation.findFirst({
+            where: {
+              serviceRequestId: dto.serviceRequestId,
+              status: RequestStatus.ACCEPTED,
+            },
+          })
+        )?.taskerId;
+
+    if (!taskerIdFromInvitation) {
+      throw new BadRequestException(
+        'Cannot determine winner tasker for accepted request',
+      );
     }
 
     const tasker = await this.prisma.tasker.findUnique({
-      where: { id: dto.taskerId },
+      where: { id: taskerIdFromInvitation },
     });
 
     if (!tasker) {
@@ -48,7 +74,7 @@ export class BookingsService {
     const booking = await this.prisma.booking.create({
       data: {
         userId,
-        taskerId: dto.taskerId,
+        taskerId: taskerIdFromInvitation,
         serviceRequestId: dto.serviceRequestId,
       },
       include: {
@@ -56,12 +82,6 @@ export class BookingsService {
         user: true,
         tasker: true,
       },
-    });
-
-    // Optionally mark request as ACCEPTED when a booking is created
-    await this.prisma.serviceRequest.update({
-      where: { id: dto.serviceRequestId },
-      data: { status: 'ACCEPTED' },
     });
 
     return booking;
@@ -122,6 +142,7 @@ export class BookingsService {
   async cancelBooking(userId: string, bookingId: string) {
     const booking = await this.prisma.booking.findUnique({
       where: { id: bookingId },
+      include: { serviceRequest: true },
     });
 
     if (!booking) {
@@ -141,9 +162,25 @@ export class BookingsService {
       );
     }
 
-    return this.prisma.booking.update({
-      where: { id: bookingId },
-      data: { status: BookingStatus.CANCELLED },
+    return this.prisma.$transaction(async (tx) => {
+      const cancelledBooking = await tx.booking.update({
+        where: { id: bookingId },
+        data: { status: BookingStatus.CANCELLED },
+      });
+
+      if (cancelledBooking.serviceRequestId) {
+        await tx.serviceRequest.update({
+          where: { id: cancelledBooking.serviceRequestId },
+          data: { status: RequestStatus.CANCELLED },
+        });
+
+        await tx.taskerRequestInvitation.updateMany({
+          where: { serviceRequestId: cancelledBooking.serviceRequestId },
+          data: { status: RequestStatus.CANCELLED },
+        });
+      }
+
+      return cancelledBooking;
     });
   }
 
@@ -173,9 +210,21 @@ export class BookingsService {
       throw new BadRequestException('Cancelled bookings cannot be updated');
     }
 
-    return this.prisma.booking.update({
-      where: { id: bookingId },
-      data: { status },
+    return this.prisma.$transaction(async (tx) => {
+      const updatedBooking = await tx.booking.update({
+        where: { id: bookingId },
+        data: { status },
+      });
+
+      // Requirement: only set ServiceRequest.taskerId after booking is confirmed.
+      if (status === BookingStatus.CONFIRMED) {
+        await tx.serviceRequest.update({
+          where: { id: updatedBooking.serviceRequestId },
+          data: { taskerId: updatedBooking.taskerId },
+        });
+      }
+
+      return updatedBooking;
     });
   }
 

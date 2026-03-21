@@ -71,5 +71,6 @@ model Tasker {
   reviews         Review[]
   payouts         Payout[]
   serviceRequests ServiceRequest[]
+  invitations     TaskerRequestInvitation[]
 }
 

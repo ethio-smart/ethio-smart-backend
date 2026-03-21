@@ -10,20 +10,11 @@ import {
 } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { BookingsService } from './bookings.service';
-import { CreateBookingDto } from './dto/create-booking.dto';
 import { UpdateBookingStatusDto } from './dto/update-booking-status.dto';
 
 @Controller('bookings')
 export class BookingsController {
   constructor(private readonly bookingsService: BookingsService) {}
-
-  // CUSTOMER creates a booking from an existing service request
-  @Post()
-  @UseGuards(JwtAuthGuard)
-  createBooking(@Req() req, @Body() dto: CreateBookingDto) {
-    const userId = req.user.userId;
-    return this.bookingsService.createBooking(userId, dto);
-  }
 
   // CUSTOMER: list my bookings
   @Get('me')
@@ -42,18 +33,7 @@ export class BookingsController {
   }
 
   // PUBLIC: get a single booking (basic info)
-  @Get(':id')
-  getBooking(@Param('id') id: string) {
-    return this.bookingsService.getBookingById(id);
-  }
-
-  // CUSTOMER: cancel my booking (if still allowed by status)
-  @Patch(':id/cancel')
-  @UseGuards(JwtAuthGuard)
-  cancelBooking(@Req() req, @Param('id') id: string) {
-    const userId = req.user.userId;
-    return this.bookingsService.cancelBooking(userId, id);
-  }
+  // (Removed from controller to match "tasker accept -> booking created" flow.)
 
   // TASKER: update booking lifecycle status (e.g. IN_PROGRESS, COMPLETED)
   @Patch(':id/status')

@@ -80,16 +80,16 @@ console.log("helo");
       },
     }),
   ]);
-// console.log("hello");
+console.log("hello");
 
-//   await this.notificationsService.enqueueNotification({
-//     userId: tasker.userId,
-//     type: NotificationType.SERVICE_REQUEST,
-//     title: 'Tasker approved',
-//     message: 'Your tasker profile has been approved.',
-//     data: { taskerId },
-//   });
-// console.log("helllo");
+  await this.notificationsService.enqueueNotification({
+    userId: tasker.userId,
+    type: NotificationType.SERVICE_REQUEST,
+    title: 'Tasker approved',
+    message: 'Your tasker profile has been approved.',
+    data: { taskerId },
+  });
+console.log("helllo");
 
   return updatedTasker;
 }

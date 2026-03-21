@@ -3,10 +3,12 @@ export class CreateBookingDto {
   serviceRequestId: string;
 
   // Tasker that will fulfill this booking
-  taskerId: string;
+  taskerId?: string;
 
   // Optional amount – if omitted, we will fall back to the request budget when initializing payment
   amount?: number;
 }
+
+
 
 

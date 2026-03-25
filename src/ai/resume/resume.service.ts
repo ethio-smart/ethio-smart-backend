@@ -189,6 +189,7 @@ export class ResumeService {
     return [
       "Generate a professional tasker resume as JSON.",
       "Return only valid JSON, with no markdown, no prose, and no code fences.",
+      "Write Summary as a detailed professional overview in 2-4 sentences (minimum 35 words).",
       "Use exactly this schema and keys:",
       "{",
       '  "Name": "string",',
@@ -205,6 +206,7 @@ export class ResumeService {
       "}",
       "Rules:",
       "- Keep facts aligned with the input profile.",
+      "- Summary must be specific to services, experience, quality/reliability, and communication/language strengths when available.",
       "- If data is missing, use sensible defaults (for example N/A).",
       "- Do not add extra keys.",
       "Profile data:",
@@ -278,16 +280,19 @@ export class ResumeService {
           ? "Unavailable"
           : "N/A";
 
+    const aiSummary = this.toStringValue(value["Summary"], "");
+
     return {
       Name: this.toStringValue(value["Name"], profile.name || "Candidate"),
       Location: this.toStringValue(
         value["Location"],
         profile.location ?? "N/A",
       ),
-      Summary: this.toStringValue(
-        value["Summary"],
-        profile.bio?.trim() ||
-          `${profile.experience || "Less than 1 year"} of experience with strengths in ${fallbackServices.join(", ") || "service delivery"}.`,
+      Summary: this.ensureDetailedSummary(
+        aiSummary,
+        profile,
+        fallbackServices,
+        fallbackLanguages,
       ),
       Experience: this.toStringValue(
         value["Experience"],
@@ -359,6 +364,84 @@ export class ResumeService {
       return "Unavailable";
     }
     return "N/A";
+  }
+
+  private ensureDetailedSummary(
+    candidateSummary: string,
+    profile: ResumeProfile,
+    services: string[],
+    languages: string[],
+  ): string {
+    const normalized = candidateSummary.trim();
+
+    if (this.isDetailedEnoughSummary(normalized)) {
+      return normalized;
+    }
+
+    return this.buildDetailedSummary(profile, services, languages);
+  }
+
+  private isDetailedEnoughSummary(summary: string): boolean {
+    if (!summary) {
+      return false;
+    }
+
+    const words = summary.split(/\s+/).filter(Boolean).length;
+    const sentences = summary
+      .split(/[.!?]+/)
+      .map((part) => part.trim())
+      .filter(Boolean).length;
+
+    return words >= 35 && sentences >= 2;
+  }
+
+  private buildDetailedSummary(
+    profile: ResumeProfile,
+    services: string[],
+    languages: string[],
+  ): string {
+    const roleFocus =
+      services.slice(0, 3).join(", ") || "home service delivery";
+    const locationText = profile.location?.trim()
+      ? ` based in ${profile.location.trim()}`
+      : "";
+
+    const opening = profile.bio?.trim()
+      ? profile.bio.trim()
+      : `${profile.name || "This professional"} is a dependable ${profile.experience || "Less than 1 year"} tasker${locationText} focused on ${roleFocus}.`;
+
+    const serviceLine =
+      services.length > 0
+        ? `Offers services such as ${services.slice(0, 5).join(", ")}, with attention to safe, clean, and timely completion.`
+        : "Delivers practical, client-focused service with strong attention to safety, quality, and timely completion.";
+
+    const communicationLine =
+      languages.length > 0
+        ? `Communicates effectively in ${languages.join(", ")} to understand customer needs and provide clear updates throughout each job.`
+        : "Communicates clearly with clients to understand requirements and provide consistent updates throughout each project.";
+
+    const performanceParts: string[] = [];
+    if (typeof profile.rating === "number") {
+      performanceParts.push(`maintains a rating of ${profile.rating}/5`);
+    }
+    if (typeof profile.usersServed === "number") {
+      performanceParts.push(`has served ${profile.usersServed} users`);
+    }
+    if (profile.availability === true) {
+      performanceParts.push("is currently available for new requests");
+    } else if (profile.availability === false) {
+      performanceParts.push("is currently unavailable for new requests");
+    }
+
+    const performanceLine =
+      performanceParts.length > 0
+        ? `Overall, ${profile.name || "the tasker"} ${performanceParts.join(" and ")}.`
+        : "Overall, demonstrates reliability, professionalism, and a strong commitment to customer satisfaction.";
+
+    return [opening, serviceLine, communicationLine, performanceLine]
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .join(" ");
   }
 
   private buildProfileFromUser(user: any, usersServed: number): ResumeProfile {

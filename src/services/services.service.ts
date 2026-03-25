@@ -101,4 +101,10 @@ async createService(userId: string, dto: CreateServiceDto) {
       data: { isActive: false },
     });
   }
+    async activateService(serviceId: string) {
+    return this.prisma.service.update({
+      where: { id: serviceId },
+      data: { isActive: true },
+    });
+  }
 }

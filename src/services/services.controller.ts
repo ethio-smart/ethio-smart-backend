@@ -48,4 +48,8 @@ export class ServicesController {
   deactivateService(@Param('serviceId') serviceId: string) {
     return this.servicesService.deactivateService(serviceId);
   }
+    @Patch(':serviceId/activate')
+  activateService(@Param('serviceId') serviceId: string) {
+    return this.servicesService.activateService(serviceId);
+  }
 }

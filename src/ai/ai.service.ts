@@ -58,20 +58,11 @@ export class AiService {
       throw new BadRequestException("A valid userId is required");
     }
 
-    const profileText = this.buildSemanticProfileText({
-      name: dto.name,
-      bio: dto.bio,
-      languages: dto.languages,
-      services: dto.services,
-      rating: dto.rating,
-      totalReviews: dto.totalReviews,
-      completionRate: dto.completionRate,
-    });
-
     try {
       const existingTasker = await this.prisma.tasker.findUnique({
         where: { userId },
         select: {
+          id: true,
           isVerified: true,
         },
       });
@@ -80,12 +71,28 @@ export class AiService {
         options.generateAiArtifacts !== false &&
         existingTasker?.isVerified === true;
 
+      const reviewComments =
+        shouldGenerateAiArtifacts && existingTasker?.id
+          ? await this.loadRecentReviewComments(existingTasker.id)
+          : [];
+
       let embedding: number[] | undefined;
       let aiResume: string | undefined;
 
       if (shouldGenerateAiArtifacts) {
+        const enrichedProfileText = this.buildSemanticProfileText({
+          name: dto.name,
+          bio: dto.bio,
+          languages: dto.languages,
+          services: dto.services,
+          rating: dto.rating,
+          totalReviews: dto.totalReviews,
+          completionRate: dto.completionRate,
+          reviewComments,
+        });
+
         embedding = this.assertValidEmbedding(
-          await this.embeddingsService.generateEmbedding(profileText),
+          await this.embeddingsService.generateEmbedding(enrichedProfileText),
           "Tasker profile embedding",
           true,
         );
@@ -249,6 +256,7 @@ export class AiService {
     rating?: number;
     totalReviews?: number;
     completionRate?: number;
+    reviewComments?: string[];
   }): string {
     return [
       profile.name,
@@ -258,6 +266,9 @@ export class AiService {
       `rating ${profile.rating ?? 0}`,
       `total reviews ${profile.totalReviews ?? 0}`,
       `completion rate ${profile.completionRate ?? 0}`,
+      profile.reviewComments?.length
+        ? `recent customer feedback ${profile.reviewComments.join(" ")}`
+        : "",
     ]
       .join(" ")
       .trim();
@@ -559,11 +570,39 @@ export class AiService {
       name: displayName,
       skills: uniqueSkills,
       experience: `${dto.completionRate ?? 0}% completion rate`,
+      bio: dto.bio,
+      location: dto.location,
+      languages: dto.languages,
+      services: dto.services,
+      rating: dto.rating,
+      totalReviews: dto.totalReviews,
       projects: dto.services
         .slice(0, 5)
         .map((service) => `${service} projects`),
       education: "N/A",
     };
+  }
+
+  private async loadRecentReviewComments(taskerId: string): Promise<string[]> {
+    const reviews = await this.prisma.review.findMany({
+      where: {
+        taskerId,
+        comment: {
+          not: null,
+        },
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+      take: 5,
+      select: {
+        comment: true,
+      },
+    });
+
+    return reviews
+      .map((review) => review.comment?.trim())
+      .filter((comment): comment is string => Boolean(comment));
   }
 
   private normalizeLocation(location?: string): string | undefined {

@@ -269,6 +269,6 @@ export class BookingsService {
       enrichedPaymentData.amount = booking.serviceRequest.budget;
     }
 
-    return this.paymentService.initializePayment(enrichedPaymentData);
+    return this.paymentService.initializePayment(enrichedPaymentData,bookingId);
   }
 }

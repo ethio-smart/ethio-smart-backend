@@ -17,7 +17,7 @@ export class PaymentService {
     private readonly prisma: PrismaService,
   ) {}
 
-async initializePayment(paymentData: any): Promise<any> {
+async initializePayment(bookingId: string,paymentData: any,): Promise<any> {
   const secret = this.chapaConfigService.secretKey;
   const txRef = this.chapaUtilsService.generateTxRef();
 
@@ -42,7 +42,7 @@ paymentData.return_url = "https://your-frontend-domain.com/success.html";
     data: {
       amount: paymentData.amount,
       chapaRef: txRef,
-      bookingId: paymentData.bookingId,
+      bookingId: bookingId,
       status: 'PENDING',
     },
   });

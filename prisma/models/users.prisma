@@ -51,7 +51,7 @@ model Tasker {
   bankName          String?
   bankAccountNumber String?
   nationalIdNumber  String?
-  certifications    String[]   // URLs or certificate names
+  certifications    String[]  
   proposalVideoUrl  String?
   availability Boolean      @default(true)
 

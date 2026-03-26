@@ -192,7 +192,6 @@ async browse(params: {
   return this.prisma.taskerRequestInvitation.findMany({
     where: {
       taskerId: tasker.id,
-      status: RequestStatus.PENDING,
     },
     include: {
       serviceRequest: {

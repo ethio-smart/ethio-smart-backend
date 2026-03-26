@@ -205,6 +205,24 @@ async browse(params: {
     orderBy: { createdAt: 'desc' },
   });
 }
+async getOutgoingRequests(userId: string) {
+  return this.prisma.taskerRequestInvitation.findMany({
+    where: {
+      serviceRequest: {
+        userId: userId,
+      },
+    },
+    include: {
+      serviceRequest: {
+        include: {
+          category: true,
+        },
+      },
+      tasker: true,
+    },
+    orderBy: { createdAt: 'desc' },
+  });
+}
 
  async acceptInvitation(userId: string, invitationId: string) {
   const tasker = await this.prisma.tasker.findUnique({

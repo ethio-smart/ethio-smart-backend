@@ -29,7 +29,11 @@ inviteTasker(
     [taskerId], // wrap as array
   );
 }
-
+  @Get('/outgoing')
+@UseGuards(JwtAuthGuard)
+getOutgoingRequests(@Req() req) {
+  return this.requestService.getOutgoingRequests(req.user.userId);
+}
 
   @Get('tasker/incoming')
 @UseGuards(JwtAuthGuard)

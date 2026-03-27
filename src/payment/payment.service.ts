@@ -17,14 +17,13 @@ export class PaymentService {
     private readonly prisma: PrismaService,
   ) {}
 
-async initializePayment(bookingId: string,paymentData: any,): Promise<any> {
+async initializePayment(paymentData: any): Promise<any> {
   const secret = this.chapaConfigService.secretKey;
   const txRef = this.chapaUtilsService.generateTxRef();
 
   paymentData.tx_ref = txRef;
-paymentData.callback_url = "https://ethio-smart-backend.onrender.com/payments/webhook";
-paymentData.return_url = "https://your-frontend-domain.com/success.html";
-
+  paymentData.callback_url = "https://ethio-smart-backend.onrender.com/payments/webhook";
+  paymentData.return_url = "http://localhost:5173/successful.html";
 
   const response = await lastValueFrom(
     this.httpService.post(
@@ -42,13 +41,14 @@ paymentData.return_url = "https://your-frontend-domain.com/success.html";
     data: {
       amount: paymentData.amount,
       chapaRef: txRef,
-      bookingId: bookingId,
+      bookingId: paymentData.bookingId,
       status: 'PENDING',
     },
   });
 
   return response.data;
 }
+
 
 async verifyPayment(txRef: string): Promise<any> {
   const secret = this.chapaConfigService.secretKey;

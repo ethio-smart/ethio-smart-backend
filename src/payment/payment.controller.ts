@@ -5,12 +5,12 @@ import { PaymentService } from '../payment/payment.service';
 export class PaymentsController {
   constructor(private readonly chapaService: PaymentService) {}
 
-  @Post('initialize/:bookingId')
-  async initializePayment(
-    @Param('bookingId') bookingId: string,
-    @Body() paymentData: any) {
-    return this.chapaService.initializePayment(bookingId,paymentData);
-  }
+  // @Post('initialize/:bookingId')
+  // async initializePayment(
+  //   @Param('bookingId') bookingId: string,
+  //   @Body() paymentData: any) {
+  //   return this.chapaService.initializePayment(bookingId,paymentData);
+  // }
 
   @Post('verify')
   async verifyPayment(@Body('transactionId') transactionId: string) {

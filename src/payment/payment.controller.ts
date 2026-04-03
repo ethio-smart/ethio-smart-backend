@@ -33,9 +33,11 @@ getPayment(@Param('id') id: string) {
   }
 
 
-  @Post('webhook')
+@Post('webhook')
 async chapaWebhook(@Body() payload: any) {
+  console.log('🔔 Chapa webhook received:', payload);
   return this.chapaService.handleWebhook(payload);
 }
+
 
 }

@@ -16,56 +16,58 @@ export class PaymentService {
     private readonly chapaUtilsService: ChapaUtilsService,
     private readonly prisma: PrismaService,
   ) {}
+ async initializePayment(paymentData: any): Promise<any> {
+    const secret = this.chapaConfigService.secretKey;
+    const txRef = this.chapaUtilsService.generateTxRef();
 
-async initializePayment(paymentData: any): Promise<any> {
-  const secret = this.chapaConfigService.secretKey;
-  const txRef = this.chapaUtilsService.generateTxRef();
+    paymentData.tx_ref = txRef;
 
-  paymentData.tx_ref = txRef;
-  paymentData.callback_url = "https://ethio-smart-backend.onrender.com/payments/webhook";
-  paymentData.return_url = "http://localhost:5173/successful.html";
+    paymentData.callback_url =
+      'https://ethio-smart-backend.onrender.com/payments/webhook';
 
-  const response = await lastValueFrom(
-    this.httpService.post(
-      'https://api.chapa.co/v1/transaction/initialize',
-      paymentData,
-      {
-        headers: {
-          Authorization: `Bearer ${secret}`,
+
+    const response = await lastValueFrom(
+      this.httpService.post(
+        'https://api.chapa.co/v1/transaction/initialize',
+        paymentData,
+        {
+          headers: {
+            Authorization: `Bearer ${secret}`,
+          },
         },
+      ),
+    );
+
+    
+    await this.prisma.payment.create({
+      data: {
+        amount: paymentData.amount,
+        chapaRef: txRef,
+        bookingId: paymentData.bookingId,
+        status: 'PENDING',
       },
-    ),
-  );
+    });
 
-  await this.prisma.payment.create({
-    data: {
-      amount: paymentData.amount,
-      chapaRef: txRef,
-      bookingId: paymentData.bookingId,
-      status: 'PENDING',
-    },
-  });
+    return response.data;
+  }
 
-  return response.data;
-}
+  // 🔍 VERIFY PAYMENT (manual or internal use)
+  async verifyPayment(txRef: string): Promise<any> {
+    const secret = this.chapaConfigService.secretKey;
 
-
-async verifyPayment(txRef: string): Promise<any> {
-  const secret = this.chapaConfigService.secretKey;
-
-  const response = await lastValueFrom(
-    this.httpService.get(
-      `https://api.chapa.co/v1/transaction/verify/${txRef}`,
-      {
-        headers: {
-          Authorization: `Bearer ${secret}`,
+    const response = await lastValueFrom(
+      this.httpService.get(
+        `https://api.chapa.co/v1/transaction/verify/${txRef}`,
+        {
+          headers: {
+            Authorization: `Bearer ${secret}`,
+          },
         },
-      },
-    ),
-  );
+      ),
+    );
 
-  return response.data;
-}
+    return response.data;
+  }
 
   /////get payments
   async getAllPayments() {
@@ -99,7 +101,7 @@ async getPaymentsByBooking(bookingId: string) {
 //////webhook
 
 async handleWebhook(payload: any) {
-  const txRef = payload.tx_ref;
+  const txRef = payload.tx_ref || payload.data?.tx_ref;
 
   const verification = await this.verifyPayment(txRef);
 

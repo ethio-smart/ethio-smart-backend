@@ -127,5 +127,25 @@ async handleWebhook(payload: any) {
 
   return { message: 'Webhook processed' };
 }
+async getMyPayments(userId: string) {
+  return this.prisma.payment.findMany({
+    where: {
+      booking: {
+        userId: userId, 
+      },
+    },
+    orderBy: {
+      createdAt: 'desc',
+    },
+    include: {
+      booking: {
+        include: {
+          serviceRequest: true, 
+          tasker: true,
+        },
+      },
+    },
+  });
+}
 
 }

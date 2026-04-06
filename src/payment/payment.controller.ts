@@ -1,6 +1,6 @@
-import { Controller, Post, Body, Get, Req, Param } from '@nestjs/common';
+import { Controller, Post, Body, Get, Req,UseGuards , Param } from '@nestjs/common';
 import { PaymentService } from '../payment/payment.service';
-
+import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 @Controller('payments')
 export class PaymentsController {
   constructor(private readonly chapaService: PaymentService) {}
@@ -39,5 +39,11 @@ async chapaWebhook(@Body() payload: any) {
   return this.chapaService.handleWebhook(payload);
 }
 
+  @UseGuards(JwtAuthGuard)
+  @Get('me/history')
+  async getMyPayments(@Req() req) {
+    const userId = req.user.id; 
 
+    return this.chapaService.getMyPayments(userId);
+}
 }

@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Get, Req,UseGuards , Param } from '@nestjs/common';
+import { Controller, Post, Body, Get, Req, UseGuards, Param, Headers, HttpCode } from '@nestjs/common';
 import { PaymentService } from '../payment/payment.service';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 @Controller('payments')
@@ -34,9 +34,20 @@ getPayment(@Param('id') id: string) {
 
 
 @Post('webhook')
-async chapaWebhook(@Body() payload: any) {
-  console.log('🔔 Chapa webhook received:', payload);
-  return this.chapaService.handleWebhook(payload);
+@HttpCode(200)
+async chapaWebhook(
+  @Body() payload: any,
+  @Headers('chapa-signature') chapaSignature?: string,
+  @Headers('x-chapa-signature') xChapaSignature?: string,
+) {
+  // Keep a single argument call to avoid TS incremental stale-signature issues.
+  return this.chapaService.handleWebhook({
+    ...payload,
+    __signatures: {
+      chapaSignature,
+      xChapaSignature,
+    },
+  });
 }
 
   @UseGuards(JwtAuthGuard)

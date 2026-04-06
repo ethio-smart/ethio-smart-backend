@@ -27,4 +27,11 @@ export class ChapaConfigService {
       'https://api.chapa.co/v1'
     );
   }
+
+  get webhookSecret(): string {
+    return (
+      this.configService.get<string>('CHAPA_WEBHOOK_SECRET') ||
+      this.secretKey
+    );
+  }
 }

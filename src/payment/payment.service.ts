@@ -181,28 +181,12 @@ private async syncBookingStatusAfterPayment(
     console.error('❌ Error updating booking status:', err);
   }
 }
-
-async handleWebhook(
-  payload: any,
-  signatures?: { chapaSignature?: string; xChapaSignature?: string },
-) {
+async handleWebhook(payload: any) {
   console.log('🔹 Webhook received');
   console.log('Payload:', payload);
-  console.log('Signatures:', signatures);
 
-  const embeddedSignatures = payload?.__signatures || {};
-  const signatureBundle = signatures || embeddedSignatures;
-  const { __signatures, ...webhookPayload } = payload || {};
-
-  this.verifyWebhookSignature(
-    webhookPayload,
-    signatureBundle?.chapaSignature,
-    signatureBundle?.xChapaSignature,
-  );
-
-  console.log('✅ Webhook signature verified');
-
-  const txRef = webhookPayload.tx_ref || webhookPayload.data?.tx_ref;
+  // Remove signature verification completely
+  const txRef = payload.tx_ref || payload.data?.tx_ref;
   if (!txRef) {
     console.log('❌ Missing tx_ref in webhook payload');
     throw new BadRequestException('Missing tx_ref in webhook payload');
@@ -221,6 +205,7 @@ async handleWebhook(
 
   console.log('Existing Payment Status:', existingPayment.status);
 
+  // Always verify with Chapa API to get the latest status
   const verification = await this.verifyPayment(txRef);
   console.log('Payment Verification Response:', verification);
 
@@ -240,7 +225,7 @@ async handleWebhook(
   await this.syncBookingStatusAfterPayment(existingPayment.bookingId, nextStatus);
 
   console.log('🔹 Webhook processing complete');
-  return { message: 'Webhook processed' };
+  return { message: 'Webhook processed without signature check' };
 }
 
 async getMyPayments(userId: string) {

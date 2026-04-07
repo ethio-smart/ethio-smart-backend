@@ -212,7 +212,11 @@ async browse(params: {
       category: true,
       invitations: {
         include: {
-          tasker: true,
+          tasker:{
+            include:{
+              user:true
+            }
+          }
         },
       },
     },

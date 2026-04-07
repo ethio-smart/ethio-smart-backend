@@ -31,6 +31,7 @@ export class RequestService {
   return this.prisma.serviceRequest.create({
       data: {
         userId,
+        tittle:dto.tittle,
         description: dto.description,
         budget: dto.budget,
         location: dto.location,

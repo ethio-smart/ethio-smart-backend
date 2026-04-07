@@ -24,6 +24,7 @@ model Service {
 
 model ServiceRequest {
   id           String        @id @default(uuid())
+  tittle String?
   description  String
   budget       Float?
   location     String
@@ -43,8 +44,7 @@ model ServiceRequest {
 }
 
 model TaskerRequestInvitation {
-  id String @id @default(uuid())
-
+  id String @id @default(uuid()) 
   serviceRequestId String
   taskerId String
   status RequestStatus @default(PENDING)

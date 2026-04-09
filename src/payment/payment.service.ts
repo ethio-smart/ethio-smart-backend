@@ -71,18 +71,6 @@ export class PaymentService {
     return response.data;
   }
 
-  /////get payments
-  async getAllPayments() {
-  return this.prisma.payment.findMany({
-    orderBy: {
-      createdAt: 'desc',
-    },
-    include: {
-      booking: true,
-    },
-  });
-}
-
 //singlepayment
 async getPaymentById(id: string) {
   return this.prisma.payment.findUnique({

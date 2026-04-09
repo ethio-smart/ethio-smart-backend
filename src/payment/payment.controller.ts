@@ -17,10 +17,6 @@ export class PaymentsController {
     return this.chapaService.verifyPayment(transactionId);
   }
   
-  @Get()
-async getAllPayments() {
-  return this.chapaService.getAllPayments();
-}
 
 @Get(':id')
 getPayment(@Param('id') id: string) {

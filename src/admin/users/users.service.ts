@@ -110,6 +110,14 @@ console.log("helllo");
     });
   }
 
+    async unsuspendTasker(taskerId: string) {
+    await this.getTaskerById(taskerId);
+    return this.prisma.tasker.update({
+      where: { id: taskerId },
+      data: { status: 'APPROVED', isVerified: false },
+    });
+  }
+
   async updateTasker(taskerId: string, dto: UpdateTaskerDto) {
     await this.getTaskerById(taskerId);
     return this.prisma.tasker.update({

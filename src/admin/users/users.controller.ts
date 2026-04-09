@@ -67,6 +67,10 @@ export class UsersController {
   suspendTasker(@Param('taskerId') taskerId: string) {
     return this.usersService.suspendTasker(taskerId);
   }
+    @Patch('tasker/:taskerId/unsuspend')
+  unsuspendTasker(@Param('taskerId') taskerId: string) {
+    return this.usersService.unsuspendTasker(taskerId);
+  }
 
   @Patch('tasker/:taskerId')
   updateTasker(

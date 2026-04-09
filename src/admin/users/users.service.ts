@@ -29,12 +29,12 @@ export class UsersService {
     return user;
   }
 
-  async updateUser(userId: string, dto: UpdateUserDto) {
-    return this.prisma.user.update({
-      where: { id: userId },
-      data: dto,
-    });
-  }
+  // async updateUser(userId: string, dto: UpdateUserDto) {
+  //   return this.prisma.user.update({
+  //     where: { id: userId },
+  //     data: dto,
+  //   });
+  // }
 
   // ----------------- TASKER -----------------
   async getAllTaskers() {

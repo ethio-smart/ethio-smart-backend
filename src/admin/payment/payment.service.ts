@@ -36,13 +36,13 @@ async getPaymentById(id: string) {
 //payment by booking
 
 
-async getPaymentsByBooking(bookingId: string) {
-  return this.prisma.payment.findMany({
-    where: {
-      bookingId,
-    },
-  });
-}
+// async getPaymentsByBooking(bookingId: string) {
+//   return this.prisma.payment.findMany({
+//     where: {
+//       bookingId,
+//     },
+//   });
+// }
 
 private resolvePaymentStatus(chapaStatus?: string): 'PAID' | 'REFUNDED' | 'FAILED' {
   const normalized = (chapaStatus || '').toLowerCase();

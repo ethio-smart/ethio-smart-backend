@@ -29,13 +29,13 @@ export class UsersController {
     return this.usersService.getUserById(userId);
   }
 
-  @Patch('user/:userId')
-  updateUser(
-    @Param('userId') userId: string,
-    @Body() dto: UpdateUserDto,
-  ) {
-    return this.usersService.updateUser(userId, dto);
-  }
+  // @Patch('user/:userId')
+  // updateUser(
+  //   @Param('userId') userId: string,
+  //   @Body() dto: UpdateUserDto,
+  // ) {
+  //   return this.usersService.updateUser(userId, dto);
+  // }
 
   // ----------------- TASKER ENDPOINTS -----------------
   @Get('taskers')

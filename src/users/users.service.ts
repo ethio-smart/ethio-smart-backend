@@ -82,6 +82,13 @@ async createTasker(userId: string, dto: CreateTaskerDto) {
       location: dto.location,
       bio: dto.bio,
       languages: dto.languages,
+      resumeUrl: dto.resumeUrl,
+      bankName: dto.bankName,
+      bankAccountNumber: dto.bankAccountNumber,
+      nationalIdNumber: dto.nationalIdNumber,
+      certifications: dto.certifications,
+      proposalVideoUrl: dto.proposalVideoUrl,
+      availability: dto.availability,
     },
   });
 }

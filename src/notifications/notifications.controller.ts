@@ -26,7 +26,7 @@ export class NotificationsController {
     });
   }
 
-  // ✅ Send notification
+  // Send notification
   @Post()
   sendNotification(@Body() body: SendNotificationDto) {
     return this.notificationsService.enqueueNotification(body);

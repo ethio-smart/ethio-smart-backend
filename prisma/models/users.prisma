@@ -19,6 +19,8 @@ model User {
   schedules        Schedule[]
   serviceRequests  ServiceRequest[]
   tasker           Tasker?
+  disputesRaised   Dispute[]        @relation("DisputesRaised")
+  disputesAgainst  Dispute[]        @relation("DisputesAgainst")
 }
 
 model RefreshToken {

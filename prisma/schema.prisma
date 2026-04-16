@@ -96,3 +96,10 @@ enum ScheduleStatus {
   REJECTED
   CANCELLED
 }
+
+enum DisputeStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  REJECTED
+}

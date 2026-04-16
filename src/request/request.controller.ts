@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Param, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Param, Req, UseGuards, Patch } from '@nestjs/common';
 import { RequestService } from './request.service';
 import { CreateRequestDto } from './dto/create-request.dto';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
@@ -29,6 +29,18 @@ inviteTasker(
     [taskerId], // wrap as array
   );
 }
+
+  @Patch(':id/cancel')
+   @UseGuards(JwtAuthGuard)
+  cancelrequests(
+    @Param('id') requestId: string,
+    @Req() req,
+  ) {
+
+    return this.requestService.cancel(req.user.userId, requestId);
+  }
+
+
   @Get('/outgoing')
 @UseGuards(JwtAuthGuard)
 getOutgoingRequests(@Req() req) {

@@ -46,9 +46,8 @@ export class NotificationsQueueConsumer
       },
       { connection },
     );
-    console.log('hhhhhh');
-    
-console.log(connection);
+  console.log('hhhhhh');
+  console.log(connection);
 
     this.worker.on('error', (err) => this.logger.error('[Queue] worker error', err));
     this.worker.on('failed', (job, err) =>

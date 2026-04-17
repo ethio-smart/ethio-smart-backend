@@ -4,6 +4,7 @@ import { Queue } from 'bullmq';
 import { NotificationType, DevicePlatform } from '@prisma/client';
 
 export interface EnqueueNotificationPayload {
+  notificationId?: string;
   userId: string;
   type: NotificationType;
   title: string;
@@ -57,6 +58,11 @@ export class NotificationsService {
 
       const job = await this.queue.add('send-notification', {
         notificationId: notification.id,
+        userId: payload.userId,
+        type: payload.type,
+        title: payload.title,
+        message: payload.message,
+        data: payload.data,
       });
 
       return job;

@@ -33,21 +33,31 @@ export class NotificationsQueueConsumer
         }
 
         try {
-          await this.fcmService.sendMulticast(
+          const result = await this.fcmService.sendMulticast(
             tokens.map((t) => t.token),
             title,
             message,
             data,
           );
-          this.logger.log(`[Queue] notification sent to ${tokens.length} devices for user ${userId}`);
+
+          if (result.invalidTokens.length) {
+            await this.prisma.deviceToken.deleteMany({
+              where: { token: { in: result.invalidTokens } },
+            });
+            this.logger.warn(
+              `[Queue] removed ${result.invalidTokens.length} invalid device tokens for user ${userId}`,
+            );
+          }
+
+          this.logger.log(
+            `[Queue] notification sent for user ${userId}. success=${result.successCount}, failed=${result.failureCount}`,
+          );
         } catch (err) {
           this.logger.error(`[Queue] FCM send failed for user ${userId}`, err);
         }
       },
       { connection },
     );
-  console.log('hhhhhh');
-  console.log(connection);
 
     this.worker.on('error', (err) => this.logger.error('[Queue] worker error', err));
     this.worker.on('failed', (job, err) =>

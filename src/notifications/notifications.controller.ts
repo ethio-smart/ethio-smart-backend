@@ -28,6 +28,7 @@ export class NotificationsController {
 
   // Send notification
   @Post()
+  @UseGuards(JwtAuthGuard)
   sendNotification(@Body() body: SendNotificationDto) {
     return this.notificationsService.enqueueNotification(body);
   }

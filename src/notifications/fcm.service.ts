@@ -69,17 +69,22 @@ export class FcmService {
       });
 
       const invalidTokens: string[] = [];
-      response.responses.forEach((res, index) => {
-        if (!res.success) {
-          const code = res.error?.code;
-          if (
-            code === 'messaging/registration-token-not-registered' ||
-            code === 'messaging/invalid-registration-token'
-          ) {
-            invalidTokens.push(tokens[index]);
-          }
-        }
-      });
+response.responses.forEach((res, index) => {
+  if (!res.success) {
+    const code = res.error?.code;
+
+    this.logger.error(
+      `FCM error for token ${tokens[index]}: ${code}`,
+    );
+
+    if (
+      code === 'messaging/registration-token-not-registered' ||
+      code === 'messaging/invalid-registration-token'
+    ) {
+      invalidTokens.push(tokens[index]);
+    }
+  }
+});
 
       return {
         successCount: response.successCount,

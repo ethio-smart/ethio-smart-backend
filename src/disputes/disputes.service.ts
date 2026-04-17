@@ -208,7 +208,7 @@ export class DisputesService {
             'Cannot issue refund: no payment exists for this booking',
           );
         }
-
+          
         if (!refundAmount || refundAmount <= 0) {
           throw new BadRequestException(
             'Partial refund requires a positive refundAmount',
@@ -216,7 +216,6 @@ export class DisputesService {
         }
       } else {
         disputeStatus = DisputeStatus.REJECTED;
-        newBookingStatus = BookingStatus.COMPLETED;
       }
 
       const updatedDispute = await tx.dispute.update({

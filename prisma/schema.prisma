@@ -104,3 +104,9 @@ enum DisputeStatus {
   RESOLVED
   REJECTED
 }
+
+enum TaskCompletionStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}

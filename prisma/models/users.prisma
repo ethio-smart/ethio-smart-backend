@@ -70,6 +70,7 @@ model Tasker {
 
   services        Service[]
   bookings        Booking[]
+  taskCompletions TaskCompletion[]
   reviews         Review[]
   payouts         Payout[]
   serviceRequests ServiceRequest[]

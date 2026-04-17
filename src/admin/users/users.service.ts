@@ -82,7 +82,7 @@ async verifyTasker(taskerId: string) {
 
   await this.notificationsService.enqueueNotification({
     userId: tasker.userId,
-    type: NotificationType.TASKER_REQUEST,
+    type: NotificationType.SERVICE_REQUEST,
     title: 'Tasker approved',
     message: 'Your tasker profile has been approved.',
     data: { taskerId },

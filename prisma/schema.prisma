@@ -68,6 +68,7 @@ enum NotificationType {
   BOOKING_UPDATE
   DISPUTE_UPDATE
   REFUND_UPDATE
+  TASKER_REQUEST
 }
 
 enum DevicePlatform {

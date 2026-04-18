@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateRequestDto } from './dto/create-request.dto';
+import { CreateRequestFromServiceDto } from './dto/create-request-from-service.dto';
 import { BookingStatus, NotificationType, RequestStatus } from '@prisma/client';
 //import { NotificationsService } from '../notifications/notifications.service';
 
@@ -109,6 +110,84 @@ async inviteTaskers(
     status: request.status, // ✅ request status
     invitedTaskers: invitations, // ✅ ALL invited taskers
   };
+}
+
+async createRequestFromService(
+  userId: string,
+  serviceId: string,
+  dto: CreateRequestFromServiceDto,
+) {
+  if (!dto.location) {
+    throw new BadRequestException('location is required');
+  }
+
+  const service = await this.prisma.service.findUnique({
+    where: { id: serviceId },
+    include: {
+      tasker: true,
+      category: true,
+    },
+  });
+
+  if (!service) {
+    throw new NotFoundException('Service not found');
+  }
+
+  if (!service.isActive) {
+    throw new BadRequestException('Service is not active');
+  }
+
+  return this.prisma.$transaction(async (tx) => {
+    const request = await tx.serviceRequest.create({
+      data: {
+        userId,
+        tittle: service.title,
+        description: service.description,
+        budget: service.price,
+        location: dto.location,
+        preferedDate: dto.preferedDate,
+        categoryId: service.categoryId,
+        dynamicData: {
+          source: 'SERVICE',
+          sourceService: {
+            id: service.id,
+            title: service.title,
+            description: service.description,
+            price: service.price,
+            priceType: service.priceType,
+            categoryId: service.categoryId,
+            taskerId: service.taskerId,
+          },
+          notes: dto.notes ?? null,
+          ...(dto.dynamicData ?? {}),
+        },
+      },
+    });
+
+    await tx.taskerRequestInvitation.create({
+      data: {
+        serviceRequestId: request.id,
+        taskerId: service.taskerId,
+        status: RequestStatus.PENDING,
+      },
+    });
+
+    return tx.serviceRequest.findUnique({
+      where: { id: request.id },
+      include: {
+        category: true,
+        invitations: {
+          include: {
+            tasker: {
+              include: {
+                user: true,
+              },
+            },
+          },
+        },
+      },
+    });
+  });
 }
 
 

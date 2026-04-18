@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Post, Param, Req, UseGuards, Patch } from '@nestjs/common';
 import { RequestService } from './request.service';
 import { CreateRequestDto } from './dto/create-request.dto';
+import { CreateRequestFromServiceDto } from './dto/create-request-from-service.dto';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 
 @Controller('requests')
@@ -14,6 +15,17 @@ export class RequestController {
     // Use sub from JWT payload if you follow default Passport JWT strategy
     const userId = req.user.userId;
     return this.requestService.createRequest(userId, dto);
+  }
+
+  @Post('from-service/:serviceId')
+  @UseGuards(JwtAuthGuard)
+  createRequestFromService(
+    @Req() req,
+    @Param('serviceId') serviceId: string,
+    @Body() dto: CreateRequestFromServiceDto,
+  ) {
+    const userId = req.user.userId;
+    return this.requestService.createRequestFromService(userId, serviceId, dto);
   }
 
 @Post(':id/invite-taskers/:taskerId')

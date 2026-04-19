@@ -1,4 +1,13 @@
-import { Body, Controller, Param, Patch, Post, Req, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Patch,
+  Post,
+  Req,
+  UseGuards,
+} from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { CreateTaskCompletionDto } from './dto/create-task-completion.dto';
 import { UpdateTaskCompletionStatusDto } from './dto/update-task-completion-status.dto';
@@ -15,6 +24,13 @@ export class TaskCompletionsController {
   createTaskCompletion(@Req() req, @Body() dto: CreateTaskCompletionDto) {
     const userId = req.user.userId;
     return this.taskCompletionsService.createTaskCompletion(userId, dto);
+  }
+
+  @Get('category/:bookingId')
+  @UseGuards(JwtAuthGuard)
+  getFormContext(@Req() req, @Param('bookingId') bookingId: string) {
+    const userId = req.user.userId;
+    return this.taskCompletionsService.getFormContext(userId, bookingId);
   }
 
   @Patch(':id/status')

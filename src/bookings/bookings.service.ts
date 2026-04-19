@@ -92,7 +92,11 @@ export class BookingsService {
       where: { userId },
       orderBy: { createdAt: 'desc' },
       include: {
-        serviceRequest: true,
+        serviceRequest: {
+          include: {
+            category: true,
+          },
+        },
         tasker: {
           include: {
             user: true,
@@ -112,7 +116,11 @@ export class BookingsService {
       where: { taskerId },
       orderBy: { createdAt: 'desc' },
       include: {
-        serviceRequest: true,
+        serviceRequest: {
+          include: {
+            category: true,
+          },
+        },
         user: true,
         payment: true,
       },
@@ -123,7 +131,11 @@ export class BookingsService {
     const booking = await this.prisma.booking.findUnique({
       where: { id },
       include: {
-        serviceRequest: true,
+        serviceRequest: {
+          include: {
+            category: true,
+          },
+        },
         user: true,
         tasker: {
           include: { user: true },

@@ -25,7 +25,7 @@ export class PaymentService {
     paymentData.tx_ref = txRef;
 
     paymentData.callback_url =
-      'https://ethio-smart-backend.onrender.com/payments/webhook';
+      'https://ethio-smart-backend-xttm.onrender.com/payments/webhook';
 
 
     const response = await lastValueFrom(

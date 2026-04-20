@@ -8,13 +8,13 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { CreateRequestDto } from './dto/create-request.dto';
 import { CreateRequestFromServiceDto } from './dto/create-request-from-service.dto';
 import { BookingStatus, NotificationType, RequestStatus } from '@prisma/client';
-//import { NotificationsService } from '../notifications/notifications.service';
+import { NotificationsService } from '../notifications/notifications.service';
 
 @Injectable()
 export class RequestService {
   constructor(
     private prisma: PrismaService,
-    //private readonly notificationsService: NotificationsService,
+    private readonly notificationsService: NotificationsService,
   ) {}
 
   // POST /requests
@@ -105,6 +105,20 @@ async inviteTaskers(
     },
   });
 
+  await Promise.all(
+    validTaskers.map((tasker) =>
+      this.notificationsService.enqueueNotification({
+        userId: tasker.userId,
+        type: NotificationType.TASKER_REQUEST,
+        title: 'New service request',
+        message: 'You have received a new service request invitation.',
+        data: {
+          serviceRequestId,
+        },
+      }),
+    ),
+  );
+
   return {
     serviceRequestId,
     status: request.status, // ✅ request status
@@ -137,7 +151,7 @@ async createRequestFromService(
     throw new BadRequestException('Service is not active');
   }
 
-  return this.prisma.$transaction(async (tx) => {
+  const createdRequest = await this.prisma.$transaction(async (tx) => {
     const request = await tx.serviceRequest.create({
       data: {
         userId,
@@ -188,6 +202,18 @@ async createRequestFromService(
       },
     });
   });
+
+  await this.notificationsService.enqueueNotification({
+    userId: service.tasker.userId,
+    type: NotificationType.TASKER_REQUEST,
+    title: 'New direct service request',
+    message: 'You received a direct service request from your listed service.',
+    data: {
+      serviceRequestId: createdRequest?.id ?? '',
+    },
+  });
+
+  return createdRequest;
 }
 
 
@@ -318,7 +344,7 @@ async browse(params: {
 
   const taskerId = tasker.id;
 
-  return this.prisma.$transaction(async (tx) => {
+  const booking = await this.prisma.$transaction(async (tx) => {
     const invitation = await tx.taskerRequestInvitation.findUnique({
       where: { id: invitationId },
       include: { serviceRequest: true },
@@ -348,7 +374,7 @@ async browse(params: {
       throw new BadRequestException('Request already accepted by another tasker');
     }
 
-    const booking = await tx.booking.create({
+    const createdBooking = await tx.booking.create({
       data: {
         userId: invitation.serviceRequest.userId,
         taskerId,
@@ -371,8 +397,30 @@ async browse(params: {
       data: { status: RequestStatus.CANCELLED },
     });
 
-    return booking;
+    return createdBooking;
   });
+
+  const acceptedInvitation = await this.prisma.taskerRequestInvitation.findUnique({
+    where: { id: invitationId },
+    include: {
+      serviceRequest: true,
+    },
+  });
+
+  if (acceptedInvitation?.serviceRequest.userId) {
+    await this.notificationsService.enqueueNotification({
+      userId: acceptedInvitation.serviceRequest.userId,
+      type: NotificationType.SERVICE_REQUEST,
+      title: 'Request accepted',
+      message: 'Your request has been accepted. Please proceed with payment.',
+      data: {
+        serviceRequestId: acceptedInvitation.serviceRequestId,
+        bookingId: booking.id,
+      },
+    });
+  }
+
+  return booking;
 }
 
 

@@ -6,11 +6,13 @@ import { PaymentService } from './payment.service';
 import { PaymentsController } from './payment.controller';
 import { ChapaConfigService } from './chapa/chapa.config.service';
 import { ChapaUtilsService } from './chapa/chapa.util.service';
+import { NotificationsModule } from '../notifications/notifications.module';
 
 @Module({
   imports: [
     HttpModule,
     ConfigModule.forRoot(),
+    NotificationsModule,
   ],
   controllers: [PaymentsController],
   providers: [

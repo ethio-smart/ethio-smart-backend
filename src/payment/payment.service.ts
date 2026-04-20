@@ -5,7 +5,8 @@ import { lastValueFrom } from 'rxjs';
 import { ChapaUtilsService } from './chapa/chapa.util.service';
 import { PrismaService } from '../../prisma/prisma.service';
 import * as crypto from 'crypto';
-import { BookingStatus } from '@prisma/client';
+import { BookingStatus, NotificationType } from '@prisma/client';
+import { NotificationsService } from '../notifications/notifications.service';
 
 
 @Injectable()
@@ -17,6 +18,7 @@ export class PaymentService {
     private readonly chapaConfigService: ChapaConfigService,
     private readonly chapaUtilsService: ChapaUtilsService,
     private readonly prisma: PrismaService,
+    private readonly notificationsService: NotificationsService,
   ) {}
  async initializePayment(paymentData: any): Promise<any> {
     const secret = this.chapaConfigService.secretKey;
@@ -136,6 +138,13 @@ private async syncBookingStatusAfterPayment(
 
   const booking = await this.prisma.booking.findUnique({
     where: { id: bookingId },
+    include: {
+      tasker: {
+        select: {
+          userId: true,
+        },
+      },
+    },
   });
 
   if (!booking) {
@@ -165,6 +174,28 @@ private async syncBookingStatusAfterPayment(
 
     console.log('✅ Booking status updated to CONFIRMED');
     console.log('Transaction result:', result);
+
+    await this.notificationsService.enqueueNotification({
+      userId: booking.userId,
+      type: NotificationType.PAYMENT_UPDATE,
+      title: 'Payment confirmed',
+      message: 'Your payment was confirmed and the booking is now confirmed.',
+      data: {
+        bookingId,
+      },
+    });
+
+    if (booking.tasker?.userId) {
+      await this.notificationsService.enqueueNotification({
+        userId: booking.tasker.userId,
+        type: NotificationType.BOOKING_UPDATE,
+        title: 'Booking confirmed',
+        message: 'A customer payment was confirmed and your booking is now confirmed.',
+        data: {
+          bookingId,
+        },
+      });
+    }
   } catch (err) {
     console.error('❌ Error updating booking status:', err);
   }

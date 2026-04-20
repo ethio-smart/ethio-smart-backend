@@ -96,7 +96,7 @@ async inviteTaskers(
     skipDuplicates: true,
   });
 
-  // 🔥 Fetch ALL invitations for this request
+  // Fetch ALL invitations for this request
   const invitations = await this.prisma.taskerRequestInvitation.findMany({
     where: { serviceRequestId },
     select: {

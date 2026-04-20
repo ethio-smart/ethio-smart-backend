@@ -11,12 +11,13 @@ import {
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { BookingsService } from './bookings.service';
 import { UpdateBookingStatusDto } from './dto/update-booking-status.dto';
+import { CreateReviewDto } from './dto/create-review.dto';
 
 @Controller('bookings')
 export class BookingsController {
   constructor(private readonly bookingsService: BookingsService) {}
 
-  // CUSTOMER: list my bookings
+  
   @Get('me')
   @UseGuards(JwtAuthGuard)
   getMyBookings(@Req() req) {
@@ -30,6 +31,14 @@ export class BookingsController {
   getMyTaskerBookings(@Req() req) {
     const taskerId = req.user.taskerId;
     return this.bookingsService.getBookingsForTasker(taskerId);
+  }
+
+  // TASKER: list completed bookings that are ready for payout
+  @Get('tasker/me/payouts')
+  @UseGuards(JwtAuthGuard)
+  getCompletedForPayout(@Req() req) {
+    const taskerId = req.user.taskerId;
+    return this.bookingsService.getCompletedBookingsForPayout(taskerId);
   }
 
   // PUBLIC: get a single booking (basic info)
@@ -57,5 +66,18 @@ export class BookingsController {
       id,
       paymentData,
     );
+  }
+
+  @Post(':id/review')
+  @UseGuards(JwtAuthGuard)
+  createReview(@Req() req, @Param('id') id: string, @Body() dto: CreateReviewDto) {
+    const userId = req.user.userId;
+    return this.bookingsService.createReview(userId, id, dto);
+  }
+
+
+  @Get('tasker/:taskerId/reviews')
+  getTaskerReviews(@Param('taskerId') taskerId: string) {
+    return this.bookingsService.getTaskerReviews(taskerId);
   }
 }

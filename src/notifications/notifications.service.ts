@@ -43,6 +43,13 @@ export class NotificationsService {
     });
   }
 
+  async getNotificationsForUser(userId: string) {
+    return this.prisma.notification.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+    });
+  }
+
   async enqueueNotification(payload: EnqueueNotificationPayload) {
     try {
       this.logger.log(`Enqueue notification for user ${payload.userId}`);

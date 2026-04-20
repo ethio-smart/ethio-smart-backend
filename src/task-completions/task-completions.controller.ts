@@ -26,12 +26,12 @@ export class TaskCompletionsController {
     return this.taskCompletionsService.createTaskCompletion(userId, dto);
   }
 
-  @Get('category/:bookingId')
-  @UseGuards(JwtAuthGuard)
-  getFormContext(@Req() req, @Param('bookingId') bookingId: string) {
-    const userId = req.user.userId;
-    return this.taskCompletionsService.getFormContext(userId, bookingId);
-  }
+  // @Get('category/:bookingId')
+  // @UseGuards(JwtAuthGuard)
+  // getFormContext(@Req() req, @Param('bookingId') bookingId: string) {
+  //   const userId = req.user.userId;
+  //   return this.taskCompletionsService.getFormContext(userId, bookingId);
+  // }
 
   @Patch(':id/status')
   @UseGuards(JwtAuthGuard)
@@ -46,5 +46,19 @@ export class TaskCompletionsController {
       id,
       dto.status,
     );
+  }
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  getMyTaskCompletions(@Req() req) {
+    const userId = req.user.userId;
+    return this.taskCompletionsService.getTaskCompletionsForUser(userId);
+  }
+
+  @Get('tasker/me')
+  @UseGuards(JwtAuthGuard)
+  getMyTaskerCompletions(@Req() req) {
+    const taskerId = req.user.taskerId;
+    return this.taskCompletionsService.getTaskCompletionsForTasker(taskerId);
   }
 }

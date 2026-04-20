@@ -13,6 +13,64 @@ import { CreateTaskCompletionDto } from './dto/create-task-completion.dto';
 export class TaskCompletionsService {
   constructor(private readonly prisma: PrismaService) {}
 
+  async getTaskCompletionsForUser(userId: string) {
+    return this.prisma.taskCompletion.findMany({
+      where: {
+        booking: {
+          userId,
+        },
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+      include: {
+        booking: {
+          include: {
+            serviceRequest: {
+              include: {
+                category: true,
+              },
+            },
+          },
+        },
+        tasker: {
+          include: {
+            user: true,
+          },
+        },
+        payout: true,
+      },
+    });
+  }
+
+  async getTaskCompletionsForTasker(taskerId: string | null) {
+    if (!taskerId) {
+      throw new ForbiddenException('You must be a tasker to view task completions');
+    }
+
+    return this.prisma.taskCompletion.findMany({
+      where: {
+        taskerId,
+      },
+      orderBy: {
+        createdAt: 'desc',
+      },
+      include: {
+        booking: {
+          include: {
+            serviceRequest: {
+              include: {
+                category: true,
+              },
+            },
+            user: true,
+          },
+        },
+        payout: true,
+      },
+    });
+  }
+
   async createTaskCompletion(userId: string, dto: CreateTaskCompletionDto) {
     const tasker = await this.prisma.tasker.findUnique({
       where: { userId },
@@ -105,50 +163,50 @@ export class TaskCompletionsService {
     });
   }
 
-  async getFormContext(userId: string, bookingId: string) {
-    const tasker = await this.prisma.tasker.findUnique({
-      where: { userId },
-    });
+  // async getFormContext(userId: string, bookingId: string) {
+  //   const tasker = await this.prisma.tasker.findUnique({
+  //     where: { userId },
+  //   });
 
-    if (!tasker) {
-      throw new ForbiddenException(
-        'You must be a tasker to access task completion form context',
-      );
-    }
+  //   if (!tasker) {
+  //     throw new ForbiddenException(
+  //       'You must be a tasker to access task completion form context',
+  //     );
+  //   }
 
-    const booking = await this.prisma.booking.findUnique({
-      where: { id: bookingId },
-      include: {
-        serviceRequest: {
-          include: {
-            category: true,
-          },
-        },
-      },
-    });
+  //   const booking = await this.prisma.booking.findUnique({
+  //     where: { id: bookingId },
+  //     include: {
+  //       serviceRequest: {
+  //         include: {
+  //           category: true,
+  //         },
+  //       },
+  //     },
+  //   });
 
-    if (!booking) {
-      throw new NotFoundException('Booking not found');
-    }
+  //   if (!booking) {
+  //     throw new NotFoundException('Booking not found');
+  //   }
 
-    if (booking.taskerId !== tasker.id) {
-      throw new ForbiddenException(
-        'You can only access form context for your own bookings',
-      );
-    }
+  //   if (booking.taskerId !== tasker.id) {
+  //     throw new ForbiddenException(
+  //       'You can only access form context for your own bookings',
+  //     );
+  //   }
 
-    if (!booking.serviceRequest?.category) {
-      throw new BadRequestException(
-        'Category not found for the booking service request',
-      );
-    }
+  //   if (!booking.serviceRequest?.category) {
+  //     throw new BadRequestException(
+  //       'Category not found for the booking service request',
+  //     );
+  //   }
 
-    return {
-      bookingId: booking.id,
-      serviceRequestId: booking.serviceRequestId,
-      category: booking.serviceRequest.category,
-    };
-  }
+  //   return {
+  //     bookingId: booking.id,
+  //     serviceRequestId: booking.serviceRequestId,
+  //     category: booking.serviceRequest.category,
+  //   };
+  // }
 
   async updateStatus(
     userId: string,

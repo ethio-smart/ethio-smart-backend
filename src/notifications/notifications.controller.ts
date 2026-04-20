@@ -1,4 +1,4 @@
-import { Body, Controller, Post, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { NotificationsService } from './notifications.service';
 import {
@@ -24,6 +24,12 @@ export class NotificationsController {
       token: body.token,
       platform: body.platform,
     });
+  }
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  getMyNotifications(@Req() req) {
+    return this.notificationsService.getNotificationsForUser(req.user.userId);
   }
 
   // Send notification

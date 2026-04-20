@@ -119,10 +119,16 @@ export class BookingsService {
         serviceRequest: {
           include: {
             category: true,
+            
           },
         },
         user: true,
         payment: true,
+        taskCompletions:{
+          select: {
+            status:true,
+          }
+        }
       },
     });
   }

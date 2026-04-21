@@ -1,13 +1,16 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { Prisma, Tasker } from "@prisma/client";
 import { PrismaService } from "../../../prisma/prisma.service";
 import { UpdateTaskerDto } from "./dto/update-tasker.dto";
-import { UpdateUserDto } from "./dto/update-user.dto";
 import { NotificationsService } from "../../notifications/notifications.service";
 import { NotificationType } from "@prisma/client";
 import { AiService } from "../../ai/ai.service";
+import { BackfillTaskerEmbeddingsDto } from "./dto/backfill-tasker-embeddings.dto";
 
 @Injectable()
 export class UsersService {
+  private readonly logger = new Logger(UsersService.name);
+
   constructor(
     private prisma: PrismaService,
     private notificationsService: NotificationsService,
@@ -152,5 +155,101 @@ async verifyTasker(taskerId: string) {
     });
     if (!user) throw new NotFoundException("User not found");
     return user;
+  }
+
+  async backfillTaskerEmbeddings(dto: BackfillTaskerEmbeddingsDto) {
+    const verifiedOnly = dto.verifiedOnly ?? true;
+    const missingOnly = dto.missingOnly ?? true;
+    const dryRun = dto.dryRun ?? false;
+    const limit = dto.limit ?? 100;
+
+    if (limit < 1 || limit > 500) {
+      throw new BadRequestException("limit must be between 1 and 500");
+    }
+
+    const taskers = await this.getTaskersForEmbeddingBackfill({
+      verifiedOnly,
+      missingOnly,
+      limit,
+    });
+
+    if (dryRun) {
+      return {
+        processed: 0,
+        candidateCount: taskers.length,
+        embedded: 0,
+        failed: 0,
+        skippedUnverified: 0,
+        failedTaskerIds: [],
+        options: { verifiedOnly, missingOnly, limit, dryRun },
+      };
+    }
+
+    let processed = 0;
+    let embedded = 0;
+    let failed = 0;
+    let skippedUnverified = 0;
+    const failedTaskerIds: string[] = [];
+
+    for (const tasker of taskers) {
+      processed += 1;
+
+      if (!tasker.isVerified) {
+        skippedUnverified += 1;
+        continue;
+      }
+
+      try {
+        await this.aiService.regenerateTaskerAiArtifacts(tasker.id);
+        embedded += 1;
+      } catch (error) {
+        failed += 1;
+        failedTaskerIds.push(tasker.id);
+        this.logger.error(
+          `Failed to backfill embeddings for tasker ${tasker.id}`,
+          error instanceof Error ? error.stack : String(error),
+        );
+      }
+    }
+
+    return {
+      processed,
+      candidateCount: taskers.length,
+      embedded,
+      failed,
+      skippedUnverified,
+      failedTaskerIds,
+      options: { verifiedOnly, missingOnly, limit, dryRun },
+    };
+  }
+
+  private async getTaskersForEmbeddingBackfill(params: {
+    verifiedOnly: boolean;
+    missingOnly: boolean;
+    limit: number;
+  }): Promise<Pick<Tasker, "id" | "isVerified">[]> {
+    const conditions: Prisma.Sql[] = [];
+
+    if (params.verifiedOnly) {
+      conditions.push(Prisma.sql`t."isVerified" = true`);
+    }
+
+    if (params.missingOnly) {
+      conditions.push(Prisma.sql`t."embedding" IS NULL`);
+    }
+
+const whereClause = conditions.length
+  ? Prisma.sql`WHERE ${Prisma.join(conditions, ' AND ')}`
+  : Prisma.empty;
+
+    return this.prisma.$queryRaw<Pick<Tasker, "id" | "isVerified">[]>(
+      Prisma.sql`
+        SELECT t."id", t."isVerified"
+        FROM "Tasker" t
+        ${whereClause}
+        ORDER BY t."createdAt" ASC
+        LIMIT ${params.limit}
+      `,
+    );
   }
 }

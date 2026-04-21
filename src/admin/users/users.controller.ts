@@ -85,7 +85,7 @@ export class UsersController {
   }
 
   @Post("taskers/embeddings/backfill")
-  backfillTaskerEmbeddings(@Body() dto: BackfillTaskerEmbeddingsDto) {
+  backfillTaskerEmbeddings(@Body()dto: BackfillTaskerEmbeddingsDto = {},) {
     return this.usersService.backfillTaskerEmbeddings(dto);
   }
 

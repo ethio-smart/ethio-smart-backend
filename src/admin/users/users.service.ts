@@ -157,7 +157,8 @@ async verifyTasker(taskerId: string) {
     return user;
   }
 
-  async backfillTaskerEmbeddings(dto: BackfillTaskerEmbeddingsDto) {
+ async backfillTaskerEmbeddings(dto: BackfillTaskerEmbeddingsDto = {}) {
+
     const verifiedOnly = dto.verifiedOnly ?? true;
     const missingOnly = dto.missingOnly ?? true;
     const dryRun = dto.dryRun ?? false;

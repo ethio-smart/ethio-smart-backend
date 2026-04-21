@@ -1,6 +1,6 @@
 model Review {
   id        String   @id @default(uuid())
-  rating    Int
+  rating    Float
   comment   String?
   userId    String
   taskerId  String

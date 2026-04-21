@@ -3,12 +3,12 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
-} from '@nestjs/common';
-import { BookingStatus, PaymentStatus,  RequestStatus } from '@prisma/client';
-import { PrismaService } from '../../prisma/prisma.service';
-import { CreateBookingDto } from './dto/create-booking.dto';
-import { PaymentService } from '../payment/payment.service';
-import { CreateReviewDto } from './dto/create-review.dto';
+} from "@nestjs/common";
+import { BookingStatus, PaymentStatus, RequestStatus } from "@prisma/client";
+import { PrismaService } from "../../prisma/prisma.service";
+import { CreateBookingDto } from "./dto/create-booking.dto";
+import { PaymentService } from "../payment/payment.service";
+import { CreateReviewDto } from "./dto/create-review.dto";
 
 @Injectable()
 export class BookingsService {
@@ -23,11 +23,13 @@ export class BookingsService {
     });
 
     if (!request) {
-      throw new NotFoundException('Service request not found');
+      throw new NotFoundException("Service request not found");
     }
 
     if (request.userId !== userId) {
-      throw new ForbiddenException('You can only book your own service request');
+      throw new ForbiddenException(
+        "You can only book your own service request",
+      );
     }
 
     const existingBooking = await this.prisma.booking.findUnique({
@@ -42,7 +44,7 @@ export class BookingsService {
 
     if (request.status !== RequestStatus.ACCEPTED) {
       throw new BadRequestException(
-        'Booking can only be created after a tasker accepts your request',
+        "Booking can only be created after a tasker accepts your request",
       );
     }
 
@@ -60,7 +62,7 @@ export class BookingsService {
 
     if (!taskerIdFromInvitation) {
       throw new BadRequestException(
-        'Cannot determine winner tasker for accepted request',
+        "Cannot determine winner tasker for accepted request",
       );
     }
 
@@ -69,7 +71,7 @@ export class BookingsService {
     });
 
     if (!tasker) {
-      throw new NotFoundException('Tasker not found');
+      throw new NotFoundException("Tasker not found");
     }
 
     const booking = await this.prisma.booking.create({
@@ -91,7 +93,7 @@ export class BookingsService {
   async getBookingsForUser(userId: string) {
     return this.prisma.booking.findMany({
       where: { userId },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
       include: {
         serviceRequest: {
           include: {
@@ -110,33 +112,36 @@ export class BookingsService {
 
   async getBookingsForTasker(taskerId: string | null) {
     if (!taskerId) {
-      throw new ForbiddenException('You must be a tasker to view tasker bookings');
+      throw new ForbiddenException(
+        "You must be a tasker to view tasker bookings",
+      );
     }
 
     return this.prisma.booking.findMany({
       where: { taskerId },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
       include: {
         serviceRequest: {
           include: {
             category: true,
-            
           },
         },
         user: true,
         payment: true,
-        taskCompletions:{
+        TaskCompletion: {
           select: {
-            status:true,
-          }
-        }
+            status: true,
+          },
+        },
       },
     });
   }
 
   async getCompletedBookingsForPayout(taskerId: string | null) {
     if (!taskerId) {
-      throw new ForbiddenException('You must be a tasker to view payout bookings');
+      throw new ForbiddenException(
+        "You must be a tasker to view payout bookings",
+      );
     }
 
     return this.prisma.booking.findMany({
@@ -146,11 +151,11 @@ export class BookingsService {
         payment: {
           is: {
             status: PaymentStatus.PAID,
-            payout: null,
+            Payout: null,
           },
         },
       },
-      orderBy: { updatedAt: 'desc' },
+      orderBy: { updatedAt: "desc" },
       include: {
         user: true,
         serviceRequest: {
@@ -181,7 +186,7 @@ export class BookingsService {
     });
 
     if (!booking) {
-      throw new NotFoundException('Booking not found');
+      throw new NotFoundException("Booking not found");
     }
 
     return booking;
@@ -194,11 +199,11 @@ export class BookingsService {
     });
 
     if (!booking) {
-      throw new NotFoundException('Booking not found');
+      throw new NotFoundException("Booking not found");
     }
 
     if (booking.userId !== userId) {
-      throw new ForbiddenException('You can only cancel your own booking');
+      throw new ForbiddenException("You can only cancel your own booking");
     }
 
     if (
@@ -206,7 +211,7 @@ export class BookingsService {
       booking.status !== BookingStatus.CONFIRMED
     ) {
       throw new BadRequestException(
-        'Only awaiting or confirmed bookings can be cancelled',
+        "Only awaiting or confirmed bookings can be cancelled",
       );
     }
 
@@ -238,7 +243,9 @@ export class BookingsService {
     status: BookingStatus,
   ) {
     if (!taskerId) {
-      throw new ForbiddenException('You must be a tasker to update booking status');
+      throw new ForbiddenException(
+        "You must be a tasker to update booking status",
+      );
     }
 
     const booking = await this.prisma.booking.findUnique({
@@ -246,16 +253,16 @@ export class BookingsService {
     });
 
     if (!booking) {
-      throw new NotFoundException('Booking not found');
+      throw new NotFoundException("Booking not found");
     }
 
     if (booking.taskerId !== taskerId) {
-      throw new ForbiddenException('You can only update your own bookings');
+      throw new ForbiddenException("You can only update your own bookings");
     }
 
     // Basic guard against invalid state changes
     if (booking.status === BookingStatus.CANCELLED) {
-      throw new BadRequestException('Cancelled bookings cannot be updated');
+      throw new BadRequestException("Cancelled bookings cannot be updated");
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -276,52 +283,48 @@ export class BookingsService {
     });
   }
 
-
- async updateSchedule(
-  userId: string | null,
-  bookingId: string,
-  preferedDate?: string,
-) {
-  const booking = await this.prisma.booking.findUnique({
-    where: { id: bookingId },
-    include: {
-      user: true,
-      tasker: { include: { user: true } },
-      payment: true,
-    },
-  });
-
-  if (!booking) {
-    throw new NotFoundException('Booking not found');
-  }
-
-  const isCustomer = booking.userId === userId;
-  const isTasker = booking.tasker?.userId === userId;
-
-  if (!isCustomer && !isTasker) {
-    throw new ForbiddenException(
-      'You can only reschedule bookings that involve you',
-    );
-  }
-
-  if (booking.status === 'COMPLETED') {
-    throw new BadRequestException(
-      'Cannot reschedule a completed booking',
-    );
-  }
-
-  return this.prisma.booking.update({
-    where: { id: bookingId },
-    data: { serviceRequest: {
-      update: {
-        preferedDate: preferedDate ? new Date(preferedDate) : null,
+  async updateSchedule(
+    userId: string | null,
+    bookingId: string,
+    preferedDate?: string,
+  ) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: {
+        user: true,
+        tasker: { include: { user: true } },
+        payment: true,
       },
-    }
-    },
-  });
-}
+    });
 
-       
+    if (!booking) {
+      throw new NotFoundException("Booking not found");
+    }
+
+    const isCustomer = booking.userId === userId;
+    const isTasker = booking.tasker?.userId === userId;
+
+    if (!isCustomer && !isTasker) {
+      throw new ForbiddenException(
+        "You can only reschedule bookings that involve you",
+      );
+    }
+
+    if (booking.status === "COMPLETED") {
+      throw new BadRequestException("Cannot reschedule a completed booking");
+    }
+
+    return this.prisma.booking.update({
+      where: { id: bookingId },
+      data: {
+        serviceRequest: {
+          update: {
+            preferedDate: preferedDate ? new Date(preferedDate) : null,
+          },
+        },
+      },
+    });
+  }
 
   /**
    * Convenience helper that ties bookings to the existing payment module.
@@ -340,12 +343,12 @@ export class BookingsService {
     });
 
     if (!booking) {
-      throw new NotFoundException('Booking not found');
+      throw new NotFoundException("Booking not found");
     }
 
     if (booking.userId !== userId) {
       throw new ForbiddenException(
-        'You can only pay for bookings that belong to you',
+        "You can only pay for bookings that belong to you",
       );
     }
 
@@ -354,7 +357,7 @@ export class BookingsService {
       ...paymentData,
       bookingId: booking.id,
     };
-  
+
     // If amount is not explicitly provided, default to the request budget
     if (
       !enrichedPaymentData.amount &&
@@ -367,10 +370,9 @@ export class BookingsService {
     return this.paymentService.initializePayment(enrichedPaymentData);
   }
 
-
   async createReview(userId: string, bookingId: string, dto: CreateReviewDto) {
     if (dto.rating < 1 || dto.rating > 5) {
-      throw new BadRequestException('Rating must be between 1 and 5');
+      throw new BadRequestException("Rating must be between 1 and 5");
     }
 
     const booking = await this.prisma.booking.findUnique({
@@ -379,19 +381,19 @@ export class BookingsService {
     });
 
     if (!booking) {
-      throw new NotFoundException('Booking not found');
+      throw new NotFoundException("Booking not found");
     }
 
     if (booking.userId !== userId) {
-      throw new ForbiddenException('You can only review your own booking');
+      throw new ForbiddenException("You can only review your own booking");
     }
 
     if (booking.status !== BookingStatus.COMPLETED) {
-      throw new BadRequestException('Only completed bookings can be reviewed');
+      throw new BadRequestException("Only completed bookings can be reviewed");
     }
 
     if (booking.review) {
-      throw new BadRequestException('Booking is already reviewed');
+      throw new BadRequestException("Booking is already reviewed");
     }
 
     return this.prisma.review.create({
@@ -415,7 +417,7 @@ export class BookingsService {
     const [reviews, aggregates] = await Promise.all([
       this.prisma.review.findMany({
         where: { taskerId },
-        orderBy: { createdAt: 'desc' },
+        orderBy: { createdAt: "desc" },
         include: {
           user: {
             select: {
@@ -438,7 +440,9 @@ export class BookingsService {
     return {
       reviews,
       rating: {
-        average: aggregates._avg.rating ? Number(aggregates._avg.rating.toFixed(2)) : 0,
+        average: aggregates._avg.rating
+          ? Number(aggregates._avg.rating.toFixed(2))
+          : 0,
         totalReviews: aggregates._count.rating,
       },
     };

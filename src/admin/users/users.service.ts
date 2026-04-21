@@ -62,40 +62,38 @@ export class UsersService {
     return tasker;
   }
 
-async verifyTasker(taskerId: string) {
-  const tasker = await this.getTaskerById(taskerId);
+  async verifyTasker(taskerId: string) {
+    const tasker = await this.getTaskerById(taskerId);
 
-  const [updatedTasker] = await this.prisma.$transaction([
-    this.prisma.tasker.update({
-      where: { id: taskerId },
+    const [updatedTasker] = await this.prisma.$transaction([
+      this.prisma.tasker.update({
+        where: { id: taskerId },
+        data: {
+          status: "APPROVED",
+          isVerified: true,
+        },
+      }),
 
-      data: {
-        status: 'APPROVED',
-        isVerified: true,
-      },
-    }),
+      this.prisma.user.update({
+        where: { id: tasker.userId },
+        data: {
+          role: "TASKER",
+        },
+      }),
+    ]);
 
-    this.prisma.user.update({
-      where: { id: tasker.userId },
-      data: {
-        role: 'TASKER',
-      },
-    }),
-  ]);
-///////where the ai artifact generated
-  await this.aiService.regenerateTaskerAiArtifacts(taskerId);
-  
-  
-  await this.notificationsService.enqueueNotification({
-    userId: tasker.userId,
-    type: NotificationType.SERVICE_REQUEST,
-    title: 'Tasker approved',
-    message: 'Your tasker profile has been approved.',
-    data: { taskerId },
-  });
+    await this.notificationsService.enqueueNotification({
+      userId: tasker.userId,
+      type: NotificationType.SERVICE_REQUEST,
+      title: "Tasker approved",
+      message: "Your tasker profile has been approved.",
+      data: { taskerId },
+    });
 
-  return updatedTasker;
-}
+    await this.aiService.regenerateTaskerAiArtifacts(taskerId);
+
+    return updatedTasker;
+  }
 
   async rejectTasker(taskerId: string) {
     await this.getTaskerById(taskerId);
@@ -113,11 +111,11 @@ async verifyTasker(taskerId: string) {
     });
   }
 
-    async unsuspendTasker(taskerId: string) {
+  async unsuspendTasker(taskerId: string) {
     await this.getTaskerById(taskerId);
     return this.prisma.tasker.update({
       where: { id: taskerId },
-      data: { status: 'APPROVED', isVerified: false },
+      data: { status: "APPROVED", isVerified: false },
     });
   }
 

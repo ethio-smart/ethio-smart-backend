@@ -3,14 +3,20 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
-} from '@nestjs/common';
-import { PrismaService } from '../../prisma/prisma.service';
-import { DisputeStatus, BookingStatus, PaymentStatus, Role } from '@prisma/client';
-import { CreateDisputeDto } from './dto/create-dispute.dto';
+} from "@nestjs/common";
+import { randomUUID } from "crypto";
+import { PrismaService } from "../../prisma/prisma.service";
+import {
+  DisputeStatus,
+  BookingStatus,
+  PaymentStatus,
+  Role,
+} from "@prisma/client";
+import { CreateDisputeDto } from "./dto/create-dispute.dto";
 import {
   DisputeResolutionType,
   ResolveDisputeDto,
-} from './dto/resolve-dispute.dto';
+} from "./dto/resolve-dispute.dto";
 
 @Injectable()
 export class DisputesService {
@@ -29,7 +35,7 @@ export class DisputesService {
     });
 
     if (!booking) {
-      throw new NotFoundException('Booking not found');
+      throw new NotFoundException("Booking not found");
     }
 
     const isCustomer = booking.userId === userId;
@@ -37,7 +43,7 @@ export class DisputesService {
 
     if (!isCustomer && !isTasker) {
       throw new ForbiddenException(
-        'You can only dispute bookings that involve you',
+        "You can only dispute bookings that involve you",
       );
     }
 
@@ -47,7 +53,7 @@ export class DisputesService {
       booking.status !== BookingStatus.COMPLETED
     ) {
       throw new BadRequestException(
-        'Only confirmed, in-progress, or completed bookings can be disputed',
+        "Only confirmed, in-progress, or completed bookings can be disputed",
       );
     }
 
@@ -62,24 +68,24 @@ export class DisputesService {
 
     if (existingOpen) {
       throw new BadRequestException(
-        'There is already an active dispute for this booking',
+        "There is already an active dispute for this booking",
       );
     }
 
     const raisedById = userId;
-    const againstUserId = isCustomer
-      ? booking.tasker.userId
-      : booking.userId;
+    const againstUserId = isCustomer ? booking.tasker.userId : booking.userId;
 
     const dispute = await this.prisma.$transaction(async (tx) => {
       const created = await tx.dispute.create({
         data: {
+          id: randomUUID(),
           bookingId: booking.id,
           raisedById,
           againstUserId,
           reason: dto.reason,
           description: dto.description,
           status: DisputeStatus.OPEN,
+          updatedAt: new Date(),
         },
       });
 
@@ -107,7 +113,7 @@ export class DisputesService {
           },
         ],
       },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
       include: {
         booking: {
           include: {
@@ -118,15 +124,15 @@ export class DisputesService {
             payment: true,
           },
         },
-        raisedBy: true,
-        against: true,
+        User_Dispute_raisedByIdToUser: true,
+        User_Dispute_againstUserIdToUser: true,
       },
     });
   }
 
   async getAllDisputesForAdmin() {
     return this.prisma.dispute.findMany({
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
       include: {
         booking: {
           include: {
@@ -137,8 +143,8 @@ export class DisputesService {
             payment: true,
           },
         },
-        raisedBy: true,
-        against: true,
+        User_Dispute_raisedByIdToUser: true,
+        User_Dispute_againstUserIdToUser: true,
       },
     });
   }
@@ -152,8 +158,12 @@ export class DisputesService {
       where: { id: adminId },
     });
 
-    if (!adminUser || (adminUser.role !== Role.SUPER_ADMIN && adminUser.role !== Role.SYSTEM_ADMIN)) {
-      throw new ForbiddenException('Only admins can resolve disputes');
+    if (
+      !adminUser ||
+      (adminUser.role !== Role.SUPER_ADMIN &&
+        adminUser.role !== Role.SYSTEM_ADMIN)
+    ) {
+      throw new ForbiddenException("Only admins can resolve disputes");
     }
 
     const dispute = await this.prisma.dispute.findUnique({
@@ -168,14 +178,14 @@ export class DisputesService {
     });
 
     if (!dispute) {
-      throw new NotFoundException('Dispute not found');
+      throw new NotFoundException("Dispute not found");
     }
 
     if (
       dispute.status === DisputeStatus.RESOLVED ||
       dispute.status === DisputeStatus.REJECTED
     ) {
-      throw new BadRequestException('Dispute is already closed');
+      throw new BadRequestException("Dispute is already closed");
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -191,7 +201,7 @@ export class DisputesService {
 
         if (!dispute.booking.payment) {
           throw new BadRequestException(
-            'Cannot issue refund: no payment exists for this booking',
+            "Cannot issue refund: no payment exists for this booking",
           );
         }
 
@@ -205,13 +215,13 @@ export class DisputesService {
 
         if (!dispute.booking.payment) {
           throw new BadRequestException(
-            'Cannot issue refund: no payment exists for this booking',
+            "Cannot issue refund: no payment exists for this booking",
           );
         }
-          
+
         if (!refundAmount || refundAmount <= 0) {
           throw new BadRequestException(
-            'Partial refund requires a positive refundAmount',
+            "Partial refund requires a positive refundAmount",
           );
         }
       } else {
@@ -245,4 +255,3 @@ export class DisputesService {
     });
   }
 }
-

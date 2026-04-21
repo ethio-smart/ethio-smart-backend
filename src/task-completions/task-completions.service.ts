@@ -91,7 +91,7 @@ export class TaskCompletionsService {
           },
         },
         payment: {
-          include: { payout: true },
+          include: { Payout: true },
         },
       },
     });

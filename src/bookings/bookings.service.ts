@@ -146,7 +146,7 @@ export class BookingsService {
         payment: {
           is: {
             status: PaymentStatus.PAID,
-            payout: null,
+            Payout: null,
           },
         },
       },

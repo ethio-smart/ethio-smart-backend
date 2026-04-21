@@ -33,6 +33,11 @@ export type UpsertTaskerProfileResult = {
   aiResume: string | null;
 };
 
+type UpsertTaskerProfileOptions = {
+  // Set false to update profile fields without regenerating AI artifacts.
+  generateAiArtifacts?: boolean;
+};
+
 @Injectable()
 export class AiService {
   private readonly logger = new Logger(AiService.name);
@@ -47,6 +52,7 @@ export class AiService {
   async upsertTaskerProfile(
     userId: string,
     dto: UpsertTaskerProfileDto,
+    options: UpsertTaskerProfileOptions = {},
   ): Promise<UpsertTaskerProfileResult> {
     if (!userId?.trim()) {
       throw new BadRequestException("A valid userId is required");
@@ -63,18 +69,36 @@ export class AiService {
     });
 
     try {
-      const embedding = this.assertValidEmbedding(
-        await this.embeddingsService.generateEmbedding(profileText),
-        "Tasker profile embedding",
-        true,
-      );
+      const existingTasker = await this.prisma.tasker.findUnique({
+        where: { userId },
+        select: {
+          isVerified: true,
+        },
+      });
+
+      const shouldGenerateAiArtifacts =
+        options.generateAiArtifacts !== false &&
+        existingTasker?.isVerified === true;
+
+      let embedding: number[] | undefined;
+      let aiResume: string | undefined;
+
+      if (shouldGenerateAiArtifacts) {
+        embedding = this.assertValidEmbedding(
+          await this.embeddingsService.generateEmbedding(profileText),
+          "Tasker profile embedding",
+          true,
+        );
+      }
 
       const { firstName, lastName } = this.splitFullName(dto.name);
-      const aiResume = dto.generateAiResume
-        ? await this.resumeService.generateResume(
-            this.buildResumeProfile(dto, firstName, lastName),
-          )
-        : undefined;
+
+      if (shouldGenerateAiArtifacts) {
+        const resumePayload = await this.resumeService.generateResume(
+          this.buildResumeProfile(dto, firstName, lastName),
+        );
+        aiResume = JSON.stringify(resumePayload);
+      }
 
       const tasker = await this.runUpsertTaskerProfileTransactionWithRetry({
         userId,
@@ -88,7 +112,7 @@ export class AiService {
       return {
         taskerId: tasker.id,
         userId: tasker.userId,
-        embeddingDimensions: embedding.length,
+        embeddingDimensions: embedding?.length ?? 0,
         aiResume: tasker.aiResume,
       };
     } catch (error) {
@@ -110,6 +134,51 @@ export class AiService {
     }
   }
 
+  async regenerateTaskerAiArtifacts(taskerId: string) {
+    const tasker = await this.prisma.tasker.findUnique({
+      where: { id: taskerId },
+      include: {
+        user: true,
+        services: {
+          include: { category: true },
+          where: { isActive: true },
+        },
+      },
+    });
+
+    if (!tasker) {
+      throw new NotFoundException("Tasker not found");
+    }
+
+    const name = `${tasker.user.firstName ?? ""} ${tasker.user.lastName ?? ""}`
+      .replace(/\s+/g, " ")
+      .trim();
+
+    const serviceTitles = tasker.services
+      .map((service) => service.title)
+      .filter((value): value is string => Boolean(value));
+    const categoryNames = tasker.services
+      .map((service) => service.category?.name)
+      .filter((value): value is string => Boolean(value));
+
+    return this.upsertTaskerProfile(
+      tasker.userId,
+      {
+        name: name || tasker.user.email,
+        bio: tasker.bio ?? undefined,
+        location: tasker.location ?? undefined,
+        languages: tasker.languages ?? [],
+        services: Array.from(new Set([...serviceTitles, ...categoryNames])),
+        rating: tasker.rating,
+        totalReviews: tasker.totalReviews,
+        completionRate: 0,
+      },
+      {
+        generateAiArtifacts: true,
+      },
+    );
+  }
+
   async semanticSearchTaskers(
     dto: SearchTaskerDto,
   ): Promise<MatchedTaskerDto[]> {
@@ -125,6 +194,10 @@ export class AiService {
     }
 
     const limit = dto.limit ?? 10;
+    const explicitLocation = this.normalizeLocation(dto.location);
+    const inferredLocation = this.extractLocationFromQuery(dto.query);
+    const locationFilter = explicitLocation ?? inferredLocation;
+
     const queryEmbedding = this.assertValidEmbedding(
       await this.embeddingsService.generateEmbedding(dto.query),
       "Search query embedding",
@@ -132,7 +205,7 @@ export class AiService {
 
     return this.searchTaskersByEmbedding(queryEmbedding, {
       limit,
-      location: dto.location,
+      location: locationFilter,
       availability: dto.availability,
       verifiedOnly: dto.verifiedOnly,
       minRating: dto.minRating,
@@ -329,7 +402,7 @@ export class AiService {
     firstName: string;
     lastName: string;
     aiResume?: string;
-    embedding: number[];
+    embedding?: number[];
   }) {
     let lastError: unknown;
 
@@ -382,10 +455,12 @@ export class AiService {
               },
             });
 
-            const vectorLiteral = this.toPgVectorLiteral(params.embedding);
-            await tx.$executeRaw(
-              Prisma.sql`UPDATE "Tasker" SET "embedding" = ${vectorLiteral}::vector WHERE "id" = ${taskerRecord.id}`,
-            );
+            if (params.embedding && params.embedding.length > 0) {
+              const vectorLiteral = this.toPgVectorLiteral(params.embedding);
+              await tx.$executeRaw(
+                Prisma.sql`UPDATE "Tasker" SET "embedding" = ${vectorLiteral}::vector WHERE "id" = ${taskerRecord.id}`,
+              );
+            }
 
             return taskerRecord;
           },
@@ -489,5 +564,48 @@ export class AiService {
         .map((service) => `${service} projects`),
       education: "N/A",
     };
+  }
+
+  private normalizeLocation(location?: string): string | undefined {
+    const normalized = location?.trim().replace(/\s+/g, " ");
+    return normalized ? normalized : undefined;
+  }
+
+  private extractLocationFromQuery(query: string): string | undefined {
+    const normalizedQuery = query.trim().replace(/\s+/g, " ");
+    if (!normalizedQuery) {
+      return undefined;
+    }
+
+    const patterns = [
+      /\b(?:in|at|around|near|from)\s+([a-z][a-z\s'-]{1,40}?)(?:\s+(?:town|city))?(?=$|[,.!?;]|\s+(?:for|with|who|that|and|or|to)\b)/i,
+      /\b([a-z][a-z\s'-]{1,40})\s+(?:town|city)\b/i,
+    ];
+
+    for (const pattern of patterns) {
+      const match = normalizedQuery.match(pattern);
+      const candidate = match?.[1];
+      const cleaned = candidate
+        ?.replace(/\b(?:town|city|area)\b/gi, "")
+        .trim()
+        .replace(/\s+/g, " ");
+
+      if (!cleaned) {
+        continue;
+      }
+
+      if (/\d/.test(cleaned)) {
+        continue;
+      }
+
+      const wordCount = cleaned.split(" ").filter(Boolean).length;
+      if (wordCount > 4) {
+        continue;
+      }
+
+      return cleaned;
+    }
+
+    return undefined;
   }
 }

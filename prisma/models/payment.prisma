@@ -5,6 +5,7 @@ model Payment {
   chapaRef  String?       @unique
   bookingId String        @unique
   booking   Booking       @relation(fields: [bookingId], references: [id])
+  Payout    Payout?
   refund    Refund?
   payout Payout?
 

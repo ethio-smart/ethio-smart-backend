@@ -49,12 +49,18 @@ model Tasker {
   location     String?
   bio          String?
   languages    String[]
-  resumeUrl    String?
+
+  resumeUrl         String?
+  aiResume          String?
+  embedding         Unsupported("vector(384)")?
+
   bankName          String?
   bankAccountNumber String?
   nationalIdNumber  String?
-  certifications    String[]  
+
+  certifications    String[]
   proposalVideoUrl  String?
+
   availability Boolean      @default(true)
 
   rating        Float       @default(0)
@@ -62,18 +68,13 @@ model Tasker {
   totalEarnings Float       @default(0)
   isVerified    Boolean     @default(false)
 
-  aiResume   String?
-  embedding  Unsupported("vector(384)")?
-
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
   services        Service[]
   bookings        Booking[]
-  taskCompletions TaskCompletion[]
+  taskCompletions TaskCompletion[]   
   reviews         Review[]
-  payouts         Payout[]
+  payouts         Payout[]           
   serviceRequests ServiceRequest[]
-  invitations     TaskerRequestInvitation[]
-}
-
+  invitations     TaskerRequestInvitation[] 

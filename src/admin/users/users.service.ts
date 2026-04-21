@@ -1,22 +1,24 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
-import { PrismaService } from '../../../prisma/prisma.service';
-import { UpdateTaskerDto } from './dto/update-tasker.dto';
-import { UpdateUserDto } from './dto/update-user.dto';
-import { NotificationsService } from '../../notifications/notifications.service';
-import { NotificationType } from '@prisma/client';
+import { Injectable, NotFoundException } from "@nestjs/common";
+import { PrismaService } from "../../../prisma/prisma.service";
+import { UpdateTaskerDto } from "./dto/update-tasker.dto";
+import { UpdateUserDto } from "./dto/update-user.dto";
+import { NotificationsService } from "../../notifications/notifications.service";
+import { NotificationType } from "@prisma/client";
+import { AiService } from "../../ai/ai.service";
 
 @Injectable()
 export class UsersService {
   constructor(
     private prisma: PrismaService,
     private notificationsService: NotificationsService,
+    private aiService: AiService,
   ) {}
 
   // ----------------- USER -----------------
   async getAllUsers() {
     return this.prisma.user.findMany({
       include: { tasker: true },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
     });
   }
 
@@ -25,7 +27,7 @@ export class UsersService {
       where: { id: userId },
       include: { tasker: true },
     });
-    if (!user) throw new NotFoundException('User not found');
+    if (!user) throw new NotFoundException("User not found");
     return user;
   }
 
@@ -40,13 +42,13 @@ export class UsersService {
   async getAllTaskers() {
     return this.prisma.tasker.findMany({
       include: { user: true, services: true },
-      orderBy: { createdAt: 'desc' },
+      orderBy: { createdAt: "desc" },
     });
   }
 
   async getAllPendingTaskers() {
     return this.prisma.tasker.findMany({
-      where: { status: 'PENDING' },
+      where: { status: "PENDING" },
       include: { user: true, services: true },
     });
   }
@@ -56,7 +58,7 @@ export class UsersService {
       where: { id: taskerId },
       include: { user: true, services: true, reviews: true },
     });
-    if (!tasker) throw new NotFoundException('Tasker not found');
+    if (!tasker) throw new NotFoundException("Tasker not found");
     return tasker;
   }
 
@@ -66,6 +68,7 @@ async verifyTasker(taskerId: string) {
   const [updatedTasker] = await this.prisma.$transaction([
     this.prisma.tasker.update({
       where: { id: taskerId },
+
       data: {
         status: 'APPROVED',
         isVerified: true,
@@ -79,7 +82,10 @@ async verifyTasker(taskerId: string) {
       },
     }),
   ]);
-
+///////where the ai artifact generated
+  await this.aiService.regenerateTaskerAiArtifacts(taskerId);
+  
+  
   await this.notificationsService.enqueueNotification({
     userId: tasker.userId,
     type: NotificationType.SERVICE_REQUEST,
@@ -95,7 +101,7 @@ async verifyTasker(taskerId: string) {
     await this.getTaskerById(taskerId);
     return this.prisma.tasker.update({
       where: { id: taskerId },
-      data: { status: 'REJECTED', isVerified: false },
+      data: { status: "REJECTED", isVerified: false },
     });
   }
 
@@ -103,7 +109,7 @@ async verifyTasker(taskerId: string) {
     await this.getTaskerById(taskerId);
     return this.prisma.tasker.update({
       where: { id: taskerId },
-      data: { status: 'SUSPENDED', isVerified: false },
+      data: { status: "SUSPENDED", isVerified: false },
     });
   }
 
@@ -117,10 +123,26 @@ async verifyTasker(taskerId: string) {
 
   async updateTasker(taskerId: string, dto: UpdateTaskerDto) {
     await this.getTaskerById(taskerId);
-    return this.prisma.tasker.update({
+    const updated = await this.prisma.tasker.update({
       where: { id: taskerId },
       data: dto,
     });
+
+    const shouldRegenerateAiArtifacts =
+      updated.isVerified &&
+      (dto.bio !== undefined ||
+        dto.location !== undefined ||
+        dto.languages !== undefined ||
+        dto.rating !== undefined ||
+        dto.totalReviews !== undefined ||
+        dto.isVerified === true ||
+        dto.status === "APPROVED");
+
+    if (shouldRegenerateAiArtifacts) {
+      await this.aiService.regenerateTaskerAiArtifacts(taskerId);
+    }
+
+    return updated;
   }
 
   async getProfile(userId: string) {
@@ -128,7 +150,7 @@ async verifyTasker(taskerId: string) {
       where: { id: userId },
       include: { tasker: { include: { services: true, reviews: true } } },
     });
-    if (!user) throw new NotFoundException('User not found');
+    if (!user) throw new NotFoundException("User not found");
     return user;
   }
 }

@@ -2,20 +2,22 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
-} from '@nestjs/common';
-import { PrismaService } from '../../prisma/prisma.service';
-import { CreateTaskerDto } from './dto/create-tasker.dto';
-import { NotificationsService } from '../notifications/notifications.service';
-import { NotificationType } from '@prisma/client';
+} from "@nestjs/common";
+import { PrismaService } from "../../prisma/prisma.service";
+import { CreateTaskerDto } from "./dto/create-tasker.dto";
+import { NotificationsService } from "../notifications/notifications.service";
+import { NotificationType } from "@prisma/client";
+import { AiService } from "../ai/ai.service";
 
 @Injectable()
 export class UsersService {
   constructor(
     private prisma: PrismaService,
     private notificationsService: NotificationsService,
+    private aiService: AiService,
   ) {}
 
- async getTaskerById(taskerId: string) {
+  async getTaskerById(taskerId: string) {
     const tasker = await this.prisma.tasker.findUnique({
       where: { id: taskerId },
       include: {
@@ -26,7 +28,7 @@ export class UsersService {
     });
 
     if (!tasker) {
-      throw new NotFoundException('Tasker not found');
+      throw new NotFoundException("Tasker not found");
     }
 
     return tasker;
@@ -45,7 +47,6 @@ async getProfile(userId: string) {
       isVerified: true,
       createdAt: true,
       updatedAt: true,
-
       tasker: {
         include: {
           services: true,
@@ -56,27 +57,30 @@ async getProfile(userId: string) {
   });
 
   if (!user) {
-    throw new NotFoundException('User not found');
+    throw new NotFoundException("User not found");
   }
 
-  return user;
+  return user; 
 }
 
-
 async createTasker(userId: string, dto: CreateTaskerDto) {
-  const user = await this.prisma.user.findUnique({ where: { id: userId } });
+  const user = await this.prisma.user.findUnique({
+    where: { id: userId },
+  });
 
-  if (!user) throw new NotFoundException('User not found');
+  if (!user) throw new NotFoundException("User not found");
 
   const existingTasker = await this.prisma.tasker.findUnique({
     where: { userId },
   });
 
   if (existingTasker) {
-    throw new BadRequestException('User already has a Tasker profile');
+    throw new BadRequestException(
+      "User already has a Tasker profile",
+    );
   }
 
-  return this.prisma.tasker.create({
+  const createdTasker = await this.prisma.tasker.create({
     data: {
       userId,
       location: dto.location,
@@ -91,6 +95,13 @@ async createTasker(userId: string, dto: CreateTaskerDto) {
       availability: dto.availability,
     },
   });
+
+  const profile =
+    await this.buildUpsertProfileDtoFromTasker(createdTasker.id);
+
+  await this.aiService.upsertTaskerProfile(userId, profile);
+
+  return createdTasker;
 }
 
 async getTaskersByCategory(categoryId: string) {
@@ -126,4 +137,43 @@ async getTaskersByCategory(categoryId: string) {
 }
 
 
+  private async buildUpsertProfileDtoFromTasker(taskerId: string) {
+    const tasker = await this.prisma.tasker.findUnique({
+      where: { id: taskerId },
+      include: {
+        user: true,
+        services: {
+          include: { category: true },
+          where: { isActive: true },
+        },
+      },
+    });
+
+    if (!tasker) {
+      throw new NotFoundException("Tasker not found");
+    }
+
+    const name = `${tasker.user.firstName ?? ""} ${tasker.user.lastName ?? ""}`
+      .replace(/\s+/g, " ")
+      .trim();
+
+    const serviceTitles = tasker.services
+      .map((service) => service.title)
+      .filter((value): value is string => Boolean(value));
+    const categoryNames = tasker.services
+      .map((service) => service.category?.name)
+      .filter((value): value is string => Boolean(value));
+
+    return {
+      name: name || tasker.user.email,
+      bio: tasker.bio ?? undefined,
+      location: tasker.location ?? undefined,
+      languages: tasker.languages ?? [],
+      services: Array.from(new Set([...serviceTitles, ...categoryNames])),
+      rating: tasker.rating,
+      totalReviews: tasker.totalReviews,
+      completionRate: 0,
+      generateAiResume: true,
+    };
+  }
 }

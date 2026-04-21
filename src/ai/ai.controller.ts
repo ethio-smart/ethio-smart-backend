@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   Get,
@@ -20,6 +21,9 @@ import { JwtAuthGuard } from "../auth/jwt-auth.guard";
 @ApiTags("AI")
 @Controller("ai")
 export class AiController {
+  private readonly allowTaskerTestMetricsEdit =
+    process.env.ALLOW_TASKER_TEST_METRICS_EDIT === "true";
+
   constructor(
     private readonly aiService: AiService,
     private readonly resumeService: ResumeService,
@@ -36,14 +40,6 @@ export class AiController {
     return this.aiService.matchTaskersFromProfile(dto);
   }
 
-  @Post("taskers/:userId/profile")
-  async upsertTaskerProfile(
-    @Param("userId") userId: string,
-    @Body() dto: UpsertTaskerProfileDto,
-  ) {
-    return this.aiService.upsertTaskerProfile(userId, dto);
-  }
-
   @Post("taskers/me/profile")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
@@ -51,6 +47,8 @@ export class AiController {
     @Req() req: { user?: { userId?: string; id?: string } },
     @Body() dto: UpsertTaskerProfileDto,
   ) {
+    this.assertTaskerMetricUpdateAllowed(dto);
+
     const userId = req.user?.userId ?? req.user?.id;
 
     if (!userId) {
@@ -60,14 +58,39 @@ export class AiController {
     return this.aiService.upsertTaskerProfile(userId, dto);
   }
 
+  private assertTaskerMetricUpdateAllowed(dto: UpsertTaskerProfileDto) {
+    const attemptedMetricUpdate =
+      dto.rating !== undefined ||
+      dto.totalReviews !== undefined ||
+      dto.completionRate !== undefined;
+
+    if (attemptedMetricUpdate && !this.allowTaskerTestMetricsEdit) {
+      throw new BadRequestException(
+        "rating, totalReviews, and completionRate are read-only for taskers. Set ALLOW_TASKER_TEST_METRICS_EDIT=true to allow testing updates.",
+      );
+    }
+  }
+
   @Get("resume/me")
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOkResponse({
     schema: {
       example: {
-        resume:
-          "Abel Tesfaye\n\nSummary\n5 years of experience with strengths in house wiring, electrical installation.\n\nSkills\nhouse wiring, electrical installation\n\nProjects\n- Residential apartment wiring project\n\nEducation\nN/A",
+        resume: {
+          Name: "Abel Tesfaye",
+          Location: "Addis Ababa",
+          Summary:
+            "Reliable electrician specializing in house wiring and installation work.",
+          Experience: "5 years",
+          Services: ["House wiring", "Electrical installation"],
+          "Works Delivered": ["Residential apartment wiring project"],
+          Languages: ["Amharic", "English"],
+          Rating: "4.8/5 from 126 reviews",
+          "Users Served": 94,
+          Availability: "Available",
+          Education: "N/A",
+        },
       },
     },
   })
@@ -90,8 +113,20 @@ export class AiController {
   @ApiOkResponse({
     schema: {
       example: {
-        resume:
-          "Abel Tesfaye\n\nSummary\n5 years of experience with strengths in house wiring, electrical installation.\n\nSkills\nhouse wiring, electrical installation\n\nProjects\n- Residential apartment wiring project\n\nEducation\nN/A",
+        resume: {
+          Name: "Abel Tesfaye",
+          Location: "Addis Ababa",
+          Summary:
+            "Reliable electrician specializing in house wiring and installation work.",
+          Experience: "5 years",
+          Services: ["House wiring", "Electrical installation"],
+          "Works Delivered": ["Residential apartment wiring project"],
+          Languages: ["Amharic", "English"],
+          Rating: "4.8/5 from 126 reviews",
+          "Users Served": 94,
+          Availability: "Available",
+          Education: "N/A",
+        },
       },
     },
   })

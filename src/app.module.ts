@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { ConfigModule } from "@nestjs/config";
 import { AppController } from "./app.controller";
 import { AppService } from "./app.service";
 import { BookingsModule } from "./bookings/bookings.module";
@@ -17,6 +18,9 @@ import { TaskCompletionsModule } from "./task-completions/task-completions.modul
 
 @Module({
   imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
+    }),
     AdminModule,
     PrismaModule,
     BookingsModule,

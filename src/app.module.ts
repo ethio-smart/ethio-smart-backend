@@ -13,6 +13,8 @@ import { PaymentModule } from "./payment/payment.module";
 import { RequestModule } from "./request/request.module";
 import { AiModule } from "./ai/ai.module";
 import { AdminModule } from "./admin/admin.module";
+import { DisputesModule } from "./disputes/disputes.module";
+import { TaskCompletionsModule } from "./task-completions/task-completions.module";
 
 @Module({
   imports: [
@@ -29,6 +31,8 @@ import { AdminModule } from "./admin/admin.module";
     NotificationsModule,
     PaymentModule,
     RequestModule,
+    DisputesModule,
+    TaskCompletionsModule,
     AiModule,
   ],
   controllers: [AppController],

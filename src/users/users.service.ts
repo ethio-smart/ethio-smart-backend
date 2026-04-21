@@ -33,65 +33,110 @@ export class UsersService {
 
     return tasker;
   }
-  async getProfile(userId: string) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        id: true,
-        email: true,
-        phone: true,
-        firstName: true,
-        lastName: true,
-        imageurl: true,
-        role: true,
-        isVerified: true,
-        createdAt: true,
-        updatedAt: true,
-
-        tasker: {
-          include: {
-            services: true,
-            reviews: true,
-          },
+async getProfile(userId: string) {
+  const user = await this.prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      phone: true,
+      firstName: true,
+      lastName: true,
+      imageurl: true,
+      role: true,
+      isVerified: true,
+      createdAt: true,
+      updatedAt: true,
+      tasker: {
+        include: {
+          services: true,
+          reviews: true,
         },
       },
-    });
+    },
+  });
 
-    if (!user) {
-      throw new NotFoundException("User not found");
-    }
-
-    return user;
+  if (!user) {
+    throw new NotFoundException("User not found");
   }
 
-  async createTasker(userId: string, dto: CreateTaskerDto) {
-    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+  return user; 
+}
 
-    if (!user) throw new NotFoundException("User not found");
+async createTasker(userId: string, dto: CreateTaskerDto) {
+  const user = await this.prisma.user.findUnique({
+    where: { id: userId },
+  });
 
-    const existingTasker = await this.prisma.tasker.findUnique({
-      where: { userId },
-    });
+  if (!user) throw new NotFoundException("User not found");
 
-    if (existingTasker) {
-      throw new BadRequestException("User already has a Tasker profile");
-    }
+  const existingTasker = await this.prisma.tasker.findUnique({
+    where: { userId },
+  });
 
-    const tasker = await this.prisma.tasker.create({
-      data: {
-        userId,
-        location: dto.location,
-        bio: dto.bio,
-        languages: dto.languages,
-        // isVerified stays false by default
+  if (existingTasker) {
+    throw new BadRequestException(
+      "User already has a Tasker profile",
+    );
+  }
+
+  const createdTasker = await this.prisma.tasker.create({
+    data: {
+      userId,
+      location: dto.location,
+      bio: dto.bio,
+      languages: dto.languages,
+      resumeUrl: dto.resumeUrl,
+      bankName: dto.bankName,
+      bankAccountNumber: dto.bankAccountNumber,
+      nationalIdNumber: dto.nationalIdNumber,
+      certifications: dto.certifications,
+      proposalVideoUrl: dto.proposalVideoUrl,
+      availability: dto.availability,
+    },
+  });
+
+  const profile =
+    await this.buildUpsertProfileDtoFromTasker(createdTasker.id);
+
+  await this.aiService.upsertTaskerProfile(userId, profile);
+
+  return createdTasker;
+}
+
+   
+async getTaskersByCategory(categoryId: string) {
+  return this.prisma.tasker.findMany({
+    where: {
+      services: {
+        some: {
+          categoryId: categoryId,
+          isActive: true,
+        },
       },
-    });
+    },
+    include: {
+      user: {
+        select: {
+          id: true,
+          firstName: true,
+          lastName: true,
+          imageurl: true,
+        },
+      },
+      services: {
+        where: {
+          categoryId: categoryId,
+        },
+        include: {
+          category: true,
+        },
+      },
+      reviews: true,
+    },
+  });
+}
 
-    const profile = await this.buildUpsertProfileDtoFromTasker(tasker.id);
-    await this.aiService.upsertTaskerProfile(userId, profile);
-
-    return tasker;
-  }
 
   private async buildUpsertProfileDtoFromTasker(taskerId: string) {
     const tasker = await this.prisma.tasker.findUnique({

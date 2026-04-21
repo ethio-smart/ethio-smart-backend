@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Patch, Post, Query, Param, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Post, Param, Req, UseGuards, Patch } from '@nestjs/common';
 import { RequestService } from './request.service';
 import { CreateRequestDto } from './dto/create-request.dto';
+import { CreateRequestFromServiceDto } from './dto/create-request-from-service.dto';
 import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 
 @Controller('requests')
@@ -9,39 +10,78 @@ import { JwtAuthGuard } from 'src/auth/jwt-auth.guard';
 export class RequestController {
   constructor(private readonly requestService: RequestService) {}
   @Post()
-  create(@Req() req, @Body() dto: CreateRequestDto) {
+  @UseGuards(JwtAuthGuard)
+  createRequest(@Req() req, @Body() dto: CreateRequestDto) {
     // Use sub from JWT payload if you follow default Passport JWT strategy
     const userId = req.user.userId;
-    return this.requestService.create(userId, dto);
+    return this.requestService.createRequest(userId, dto);
   }
 
-  @Get()
-  browse(
-    @Query('status') status?: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'EXPIRED' | 'CANCELLED',
-    @Query('categoryId') categoryId?: string,
-    @Query('page') page?: string,
-    @Query('limit') limit?: string,
+  @Post('from-service/:serviceId')
+  @UseGuards(JwtAuthGuard)
+  createRequestFromService(
+    @Req() req,
+    @Param('serviceId') serviceId: string,
+    @Body() dto: CreateRequestFromServiceDto,
   ) {
-    return this.requestService.browse({
-      status,
-      categoryId,
-      page: page ? Number(page) : 1,
-      limit: limit ? Number(limit) : 10,
-    });
+    const userId = req.user.userId;
+    return this.requestService.createRequestFromService(userId, serviceId, dto);
   }
-    @Get('me')
-    @UseGuards(JwtAuthGuard)
-  getMyRequests(@Req() req) {
-  
-    return this.requestService.browse({
-      userId: req.user.userId,
-      page: 1,
-      limit: 10,
-    });
-  }
+
+@Post(':id/invite-taskers/:taskerId')
+@UseGuards(JwtAuthGuard)
+inviteTasker(
+  @Req() req,
+  @Param('id') serviceRequestId: string,
+  @Param('taskerId') taskerId: string,
+) {
+  return this.requestService.inviteTaskers(
+    req.user.userId,
+    serviceRequestId,
+    [taskerId], // wrap as array
+  );
+}
 
   @Patch(':id/cancel')
-  cancel(@Req() req, @Param('id') id: string) {
-    return this.requestService.cancel(req.user.id, id);
+   @UseGuards(JwtAuthGuard)
+  cancelrequests(
+    @Param('id') requestId: string,
+    @Req() req,
+  ) {
+
+    return this.requestService.cancel(req.user.userId, requestId);
+  }
+
+
+  @Get('/outgoing')
+@UseGuards(JwtAuthGuard)
+getOutgoingRequests(@Req() req) {
+  return this.requestService.getOutgoingRequests(req.user.userId);
+}
+
+  @Get('tasker/incoming')
+@UseGuards(JwtAuthGuard)
+getIncomingRequests(@Req() req) {
+  return this.requestService.getIncomingRequests(req.user.userId);
+}
+//////// accept
+@Post('tasker/invitations/:invitationId/accept')
+@UseGuards(JwtAuthGuard)
+acceptInvitation(
+  @Req() req,
+  @Param('invitationId') invitationId: string,
+) {
+  return this.requestService.acceptInvitation(req.user.userId, invitationId);
+}
+
+
+  // TASKER: reject an invitation (request remains available for others)
+  @Post('tasker/invitations/:invitationId/reject')
+  @UseGuards(JwtAuthGuard)
+  rejectInvitation(
+    @Req() req,
+    @Param('invitationId') invitationId: string,
+  ) {
+    return this.requestService.rejectInvitation(req.user.taskerId, invitationId);
   }
 }

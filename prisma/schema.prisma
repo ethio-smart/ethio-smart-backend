@@ -46,6 +46,14 @@ enum PaymentStatus {
   FAILED
 }
 
+enum PayoutStatus {
+PENDING
+PROCESSING
+PAID
+FAILED
+CANCELLED
+}
+
 enum PriceType {
   HOURLY
   DAILY
@@ -60,6 +68,7 @@ enum NotificationType {
   BOOKING_UPDATE
   DISPUTE_UPDATE
   REFUND_UPDATE
+  TASKER_REQUEST
 }
 
 enum DevicePlatform {
@@ -87,4 +96,17 @@ enum ScheduleStatus {
   APPROVED
   REJECTED
   CANCELLED
+}
+
+enum DisputeStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  REJECTED
+}
+
+enum TaskCompletionStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
 }

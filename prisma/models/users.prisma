@@ -19,6 +19,8 @@ model User {
   schedules        Schedule[]
   serviceRequests  ServiceRequest[]
   tasker           Tasker?
+  disputesRaised   Dispute[]        @relation("DisputesRaised")
+  disputesAgainst  Dispute[]        @relation("DisputesAgainst")
 }
 
 model RefreshToken {
@@ -38,31 +40,41 @@ model Otp {
 }
 
 model Tasker {
-  id                String                 @id @default(uuid())
-  userId            String                 @unique
-  status            TaskerStatus           @default(PENDING)
-  location          String?
-  bio               String?
-  languages         String[]
-  availability      Boolean                @default(true)
-  rating            Float                  @default(0)
-  totalReviews      Int                    @default(0)
-  totalEarnings     Float                  @default(0)
-  isVerified        Boolean                @default(false)
-  createdAt         DateTime               @default(now())
-  updatedAt         DateTime               @updatedAt
-  aiResume          String?
-  embedding         Unsupported("vector")?
+  id        String   @id @default(uuid())
+
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id])
+
+  status       TaskerStatus @default(PENDING)
+  location     String?
+  bio          String?
+  languages    String[]
+
   resumeUrl         String?
-  bankAccountNumber String?
+  aiResume          String?
+  embedding         Unsupported("vector(384)")?
+
   bankName          String?
-  certifications    String[]
+  bankAccountNumber String?
   nationalIdNumber  String?
+
+  certifications    String[]
   proposalVideoUrl  String?
-  bookings          Booking[]
-  Payout            Payout[]
-  reviews           Review[]
-  services          Service[]
-  serviceRequests   ServiceRequest[]
-  user              User                   @relation(fields: [userId], references: [id])
-}
+
+  availability Boolean      @default(true)
+
+  rating        Float       @default(0)
+  totalReviews  Int         @default(0)
+  totalEarnings Float       @default(0)
+  isVerified    Boolean     @default(false)
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  services        Service[]
+  bookings        Booking[]
+  taskCompletions TaskCompletion[]   
+  reviews         Review[]
+  payouts         Payout[]           
+  serviceRequests ServiceRequest[]
+  invitations     TaskerRequestInvitation[] 

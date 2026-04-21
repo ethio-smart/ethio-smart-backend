@@ -15,32 +15,35 @@ export class ServicesService {
     private aiService: AiService,
   ) {}
 
-  async createService(taskerId: string, dto: CreateServiceDto) {
-    const tasker = await this.prisma.tasker.findUnique({
-      where: { id: taskerId },
-    });
+async createService(userId: string, dto: CreateServiceDto) {
+  const tasker = await this.prisma.tasker.findUnique({
+    where: { userId },
+  });
 
-    if (!tasker) throw new NotFoundException("Tasker not found");
-    if (!tasker.isVerified) {
-      throw new BadRequestException(
-        "Tasker must be verified before adding services",
-      );
-    }
+  if (!tasker) throw new NotFoundException('Tasker profile not found');
 
-    const createdService = await this.prisma.service.create({
-      data: {
-        title: dto.title,
-        description: dto.description,
-        price: dto.price,
-        priceType: dto.priceType,
-        categoryId: dto.categoryId,
-        taskerId,
-      },
-    });
-
-    await this.aiService.regenerateTaskerAiArtifacts(taskerId);
-    return createdService;
+  if (!tasker.isVerified) {
+    throw new BadRequestException(
+      'Tasker must be verified before adding services',
+    );
   }
+
+  const createdService = await this.prisma.service.create({
+    data: {
+      title: dto.title,
+      description: dto.description,
+      price: dto.price,
+      priceType: dto.priceType,
+      categoryId: dto.categoryId,
+      taskerId: tasker.id,
+    },
+  });
+
+ 
+  await this.aiService.regenerateTaskerAiArtifacts(tasker.id);
+
+  return createdService;
+}
 
   async getAllServices(page = 1, limit = 10) {
     const skip = (page - 1) * limit;
@@ -72,16 +75,23 @@ export class ServicesService {
     };
   }
 
-  async getServicesByTasker(taskerId: string) {
-    return this.prisma.service.findMany({
+  async getServicesByTasker(userId: string) {
+   const tasker= await this.prisma.tasker.findUnique({
       where: {
-        taskerId,
-        isActive: true,
-      },
-      include: {
-        category: true,
-      },
-    });
+        userId,
+        isVerified: true,
+      }
+      });
+       if (!tasker) {
+        throw new BadRequestException('Invalid tasker');
+       }
+    
+
+     return this.prisma.service.findMany({
+      where:{
+        taskerId: tasker.id
+      }
+     })
   }
 
   async updateService(serviceId: string, dto: UpdateServiceDto) {
@@ -114,5 +124,11 @@ export class ServicesService {
 
     await this.aiService.regenerateTaskerAiArtifacts(service.taskerId);
     return deactivatedService;
+  }
+    async activateService(serviceId: string) {
+    return this.prisma.service.update({
+      where: { id: serviceId },
+      data: { isActive: true },
+    });
   }
 }

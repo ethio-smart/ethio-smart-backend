@@ -1,29 +1,10 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { NotificationsService } from './notifications.service';
 import {
-  DevicePlatform,
-  NotificationType,
-} from '@prisma/client';
-import {
-  NotificationsService,
   RegisterDeviceTokenDto,
-  EnqueueNotificationPayload,
-} from './notifications.service';
-
-class RegisterDeviceTokenBodyDto implements RegisterDeviceTokenDto {
-  userId: string;
-  token: string;
-  platform: DevicePlatform;
-}
-
-class SendNotificationBodyDto
-  implements Omit<EnqueueNotificationPayload, 'type'>
-{
-  userId: string;
-  title: string;
-  message: string;
-  data?: Record<string, string>;
-  type: NotificationType;
-}
+  SendNotificationDto,
+} from './dto/notification.dto'; 
 
 @Controller('notifications')
 export class NotificationsController {
@@ -31,15 +12,30 @@ export class NotificationsController {
     private readonly notificationsService: NotificationsService,
   ) {}
 
+  
   @Post('device-tokens')
-  registerDeviceToken(@Body() body: RegisterDeviceTokenBodyDto) {
-    return this.notificationsService.registerDeviceToken(body);
+  @UseGuards(JwtAuthGuard)
+  registerDeviceToken(
+    @Req() req,
+    @Body() body: RegisterDeviceTokenDto,
+  ) {
+    return this.notificationsService.registerDeviceToken({
+      userId: req.user.userId,
+      token: body.token,
+      platform: body.platform,
+    });
   }
 
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  getMyNotifications(@Req() req) {
+    return this.notificationsService.getNotificationsForUser(req.user.userId);
+  }
+
+  // Send notification
   @Post()
-  sendNotification(@Body() body: SendNotificationBodyDto) {
+  @UseGuards(JwtAuthGuard)
+  sendNotification(@Body() body: SendNotificationDto) {
     return this.notificationsService.enqueueNotification(body);
   }
 }
-
-

@@ -13,8 +13,10 @@ import { JwtAuthGuard } from "src/auth/jwt-auth.guard";
 import { UpdateTaskerDto } from "./dto/update-tasker.dto";
 import { UpdateUserDto } from "./dto/update-user.dto";
 
+
 @Controller("admin")
 @UseGuards(JwtAuthGuard) // only authenticated admins
+
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
@@ -29,10 +31,15 @@ export class UsersController {
     return this.usersService.getUserById(userId);
   }
 
-  @Patch("user/:userId")
-  updateUser(@Param("userId") userId: string, @Body() dto: UpdateUserDto) {
-    return this.usersService.updateUser(userId, dto);
-  }
+
+  // @Patch('user/:userId')
+  // updateUser(
+  //   @Param('userId') userId: string,
+  //   @Body() dto: UpdateUserDto,
+  // ) {
+  //   return this.usersService.updateUser(userId, dto);
+  // }
+
 
   // ----------------- TASKER ENDPOINTS -----------------
   @Get("taskers")
@@ -63,6 +70,10 @@ export class UsersController {
   @Patch("tasker/:taskerId/suspend")
   suspendTasker(@Param("taskerId") taskerId: string) {
     return this.usersService.suspendTasker(taskerId);
+  }
+    @Patch('tasker/:taskerId/unsuspend')
+  unsuspendTasker(@Param('taskerId') taskerId: string) {
+    return this.usersService.unsuspendTasker(taskerId);
   }
 
   @Patch("tasker/:taskerId")

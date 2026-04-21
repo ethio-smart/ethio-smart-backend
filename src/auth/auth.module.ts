@@ -9,7 +9,7 @@ import { EmailService } from './email.service';
    imports: [
     JwtModule.register({
       secret: process.env.JWT_SECRET,
-      signOptions: { expiresIn: '15m' },
+      signOptions: { expiresIn: '24h' },
     }),
   ],           
   providers: [AuthService,OtpService,JwtStrategy,EmailService],

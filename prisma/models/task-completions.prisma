@@ -1,0 +1,19 @@
+model TaskCompletion {
+  id              String               @id @default(uuid())
+  bookingId       String
+  taskerId        String
+  payoutId        String?              @unique
+  status          TaskCompletionStatus @default(PENDING)
+  completionNote  String?
+  dynamicData     Json?
+  Imageurl        String?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  booking         Booking              @relation(fields: [bookingId], references: [id])
+  tasker          Tasker               @relation(fields: [taskerId], references: [id])
+  payout          Payout?              @relation(fields: [payoutId], references: [id])
+
+  @@index([taskerId, status])
+  @@index([bookingId])
+
+}

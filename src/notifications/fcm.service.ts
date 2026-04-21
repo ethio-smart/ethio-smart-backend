@@ -1,6 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as admin from 'firebase-admin';
 
+export interface FcmSendResult {
+  successCount: number;
+  failureCount: number;
+  invalidTokens: string[];
+}
+
 @Injectable()
 export class FcmService {
   private readonly logger = new Logger(FcmService.name);
@@ -35,26 +41,63 @@ export class FcmService {
     title: string,
     body: string,
     data?: Record<string, string>,
-  ): Promise<void> {
+  ): Promise<FcmSendResult> {
     if (!tokens.length) {
-      return;
+      return {
+        successCount: 0,
+        failureCount: 0,
+        invalidTokens: [],
+      };
     }
 
     if (!admin.apps.length) {
       this.logger.warn(
         'Attempted to send FCM message but Firebase Admin is not initialized.',
       );
-      return;
+      return {
+        successCount: 0,
+        failureCount: tokens.length,
+        invalidTokens: [],
+      };
     }
 
     try {
-      await admin.messaging().sendEachForMulticast({
+      const response = await admin.messaging().sendEachForMulticast({
         tokens,
         notification: { title, body },
         data,
       });
+
+      const invalidTokens: string[] = [];
+response.responses.forEach((res, index) => {
+  if (!res.success) {
+    const code = res.error?.code;
+
+    this.logger.error(
+      `FCM error for token ${tokens[index]}: ${code}`,
+    );
+
+    if (
+      code === 'messaging/registration-token-not-registered' ||
+      code === 'messaging/invalid-registration-token'
+    ) {
+      invalidTokens.push(tokens[index]);
+    }
+  }
+});
+
+      return {
+        successCount: response.successCount,
+        failureCount: response.failureCount,
+        invalidTokens,
+      };
     } catch (error) {
       this.logger.error('Failed to send FCM multicast message', error as Error);
+      return {
+        successCount: 0,
+        failureCount: tokens.length,
+        invalidTokens: [],
+      };
     }
   }
 }

@@ -31,12 +31,12 @@ export class UsersService {
     return user;
   }
 
-  async updateUser(userId: string, dto: UpdateUserDto) {
-    return this.prisma.user.update({
-      where: { id: userId },
-      data: dto,
-    });
-  }
+  // async updateUser(userId: string, dto: UpdateUserDto) {
+  //   return this.prisma.user.update({
+  //     where: { id: userId },
+  //     data: dto,
+  //   });
+  // }
 
   // ----------------- TASKER -----------------
   async getAllTaskers() {
@@ -62,25 +62,40 @@ export class UsersService {
     return tasker;
   }
 
-  async verifyTasker(taskerId: string) {
-    const tasker = await this.getTaskerById(taskerId);
-    const updated = await this.prisma.tasker.update({
+async verifyTasker(taskerId: string) {
+  const tasker = await this.getTaskerById(taskerId);
+
+  const [updatedTasker] = await this.prisma.$transaction([
+    this.prisma.tasker.update({
       where: { id: taskerId },
-      data: { status: "APPROVED", isVerified: true },
-    });
 
-    await this.aiService.regenerateTaskerAiArtifacts(taskerId);
+      data: {
+        status: 'APPROVED',
+        isVerified: true,
+      },
+    }),
 
-    await this.notificationsService.enqueueNotification({
-      userId: tasker.userId,
-      type: NotificationType.SERVICE_REQUEST,
-      title: "Tasker approved",
-      message: "Your tasker profile has been approved.",
-      data: { taskerId },
-    });
+    this.prisma.user.update({
+      where: { id: tasker.userId },
+      data: {
+        role: 'TASKER',
+      },
+    }),
+  ]);
+///////where the ai artifact generated
+  await this.aiService.regenerateTaskerAiArtifacts(taskerId);
+  
+  
+  await this.notificationsService.enqueueNotification({
+    userId: tasker.userId,
+    type: NotificationType.SERVICE_REQUEST,
+    title: 'Tasker approved',
+    message: 'Your tasker profile has been approved.',
+    data: { taskerId },
+  });
 
-    return updated;
-  }
+  return updatedTasker;
+}
 
   async rejectTasker(taskerId: string) {
     await this.getTaskerById(taskerId);
@@ -95,6 +110,14 @@ export class UsersService {
     return this.prisma.tasker.update({
       where: { id: taskerId },
       data: { status: "SUSPENDED", isVerified: false },
+    });
+  }
+
+    async unsuspendTasker(taskerId: string) {
+    await this.getTaskerById(taskerId);
+    return this.prisma.tasker.update({
+      where: { id: taskerId },
+      data: { status: 'APPROVED', isVerified: false },
     });
   }
 

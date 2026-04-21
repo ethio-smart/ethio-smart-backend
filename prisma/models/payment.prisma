@@ -4,9 +4,40 @@ model Payment {
   status    PaymentStatus @default(PENDING)
   chapaRef  String?       @unique
   bookingId String        @unique
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
   booking   Booking       @relation(fields: [bookingId], references: [id])
   Payout    Payout?
   refund    Refund?
+  payout Payout?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+//////////////////////////////////////
+// PAYOUT
+//////////////////////////////////////
+
+
+model Payout {
+id String @id @default(uuid())
+
+totalAmount Float        // copied from payment.amount
+
+platformFee Float        // platform commission
+taskerAmount Float       // amount sent to tasker
+
+taskerId String
+tasker Tasker @relation(fields: [taskerId], references: [id])
+
+paymentId String @unique
+payment Payment @relation(fields: [paymentId], references: [id])
+
+status PayoutStatus @default(PENDING)
+
+providerRef String?      // payment provider reference
+processedAt DateTime?
+taskCompletion TaskCompletion?
+
+createdAt DateTime @default(now())
+updatedAt DateTime @updatedAt
 }

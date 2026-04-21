@@ -1,17 +1,50 @@
 model Payout {
-  id           String       @id
-  totalAmount  Float
-  platformFee  Float
-  taskerAmount Float
-  taskerId     String
-  paymentId    String       @unique
-  status       PayoutStatus @default(PENDING)
-  providerRef  String?
-  processedAt  DateTime?
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime
-  Payment      Payment      @relation(fields: [paymentId], references: [id])
-  Tasker       Tasker       @relation(fields: [taskerId], references: [id])
+  id             String          @id
+  totalAmount    Float
+  platformFee    Float
+  taskerAmount   Float
+  taskerId       String
+  paymentId      String          @unique
+  status         PayoutStatus    @default(PENDING)
+  providerRef    String?
+  processedAt    DateTime?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime
+  Payment        Payment         @relation(fields: [paymentId], references: [id])
+  Tasker         Tasker          @relation(fields: [taskerId], references: [id])
+  TaskCompletion TaskCompletion?
+}
+
+model TaskCompletion {
+  id             String               @id
+  bookingId      String
+  taskerId       String
+  payoutId       String?              @unique
+  status         TaskCompletionStatus @default(PENDING)
+  completionNote String?
+  dynamicData    Json?
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime
+  Imageurl       String?
+  Booking        Booking              @relation(fields: [bookingId], references: [id])
+  Payout         Payout?              @relation(fields: [payoutId], references: [id])
+  Tasker         Tasker               @relation(fields: [taskerId], references: [id])
+
+  @@index([bookingId])
+  @@index([taskerId, status])
+}
+
+model TaskerRequestInvitation {
+  id               String         @id
+  serviceRequestId String
+  taskerId         String
+  status           RequestStatus  @default(PENDING)
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime
+  ServiceRequest   ServiceRequest @relation(fields: [serviceRequestId], references: [id])
+  Tasker           Tasker         @relation(fields: [taskerId], references: [id])
+
+  @@unique([serviceRequestId, taskerId])
 }
 
 enum PayoutStatus {
@@ -20,4 +53,17 @@ enum PayoutStatus {
   PAID
   FAILED
   CANCELLED
+}
+
+enum DisputeStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  REJECTED
+}
+
+enum TaskCompletionStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
 }

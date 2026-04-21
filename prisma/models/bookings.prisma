@@ -1,18 +1,19 @@
 model Booking {
-  id               String         @id @default(uuid())
-  status           BookingStatus  @default(AWAITING_PAYMENT)
-  serviceRequestId String         @unique
+  id               String           @id @default(uuid())
+  status           BookingStatus    @default(AWAITING_PAYMENT)
+  serviceRequestId String           @unique
   userId           String
   taskerId         String
-  createdAt        DateTime       @default(now())
-  updatedAt        DateTime       @updatedAt
-  serviceRequest   ServiceRequest @relation(fields: [serviceRequestId], references: [id])
-  tasker           Tasker         @relation(fields: [taskerId], references: [id])
-  user             User           @relation(fields: [userId], references: [id])
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  serviceRequest   ServiceRequest   @relation(fields: [serviceRequestId], references: [id])
+  tasker           Tasker           @relation(fields: [taskerId], references: [id])
+  user             User             @relation(fields: [userId], references: [id])
   disputes         Dispute[]
   payment          Payment?
   taskCompletions  TaskCompletion[]
   reports          Report[]
   review           Review?
   schedules        Schedule[]
+  TaskCompletion   TaskCompletion[]
 }

@@ -11,7 +11,6 @@ model Booking {
   user             User             @relation(fields: [userId], references: [id])
   disputes         Dispute[]
   payment          Payment?
-  taskCompletions  TaskCompletion[]
   reports          Report[]
   review           Review?
   schedules        Schedule[]

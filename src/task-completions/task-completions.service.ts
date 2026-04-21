@@ -16,7 +16,7 @@ export class TaskCompletionsService {
   async getTaskCompletionsForUser(userId: string) {
     return this.prisma.taskCompletion.findMany({
       where: {
-        Booking: {
+        booking: {
           userId,
         },
       },
@@ -24,7 +24,7 @@ export class TaskCompletionsService {
         createdAt: "desc",
       },
       include: {
-        Booking: {
+        booking: {
           include: {
             serviceRequest: {
               include: {
@@ -33,12 +33,12 @@ export class TaskCompletionsService {
             },
           },
         },
-        Tasker: {
+        tasker: {
           include: {
             user: true,
           },
         },
-        Payout: true,
+        payout: true,
       },
     });
   }
@@ -58,7 +58,7 @@ export class TaskCompletionsService {
         createdAt: "desc",
       },
       include: {
-        Booking: {
+        booking: {
           include: {
             serviceRequest: {
               include: {
@@ -68,7 +68,7 @@ export class TaskCompletionsService {
             user: true,
           },
         },
-        Payout: true,
+        payout: true,
       },
     });
   }
@@ -151,7 +151,7 @@ export class TaskCompletionsService {
         updatedAt: new Date(),
       },
       include: {
-        Booking: {
+        booking: {
           include: {
             serviceRequest: {
               include: {
@@ -160,7 +160,7 @@ export class TaskCompletionsService {
             },
           },
         },
-        Tasker: {
+        tasker: {
           include: { user: true },
         },
       },
@@ -230,7 +230,7 @@ export class TaskCompletionsService {
     const completion = await this.prisma.taskCompletion.findUnique({
       where: { id: completionId },
       include: {
-        Booking: {
+        booking: {
           include: {
             serviceRequest: {
               include: {
@@ -246,7 +246,7 @@ export class TaskCompletionsService {
       throw new NotFoundException("Task completion not found");
     }
 
-    if (completion.Booking.userId !== userId) {
+    if (completion.booking.userId !== userId) {
       throw new ForbiddenException(
         "Only the request owner can review task completion",
       );
@@ -263,7 +263,7 @@ export class TaskCompletionsService {
           status,
         },
         include: {
-          Booking: {
+          booking: {
             include: {
               serviceRequest: {
                 include: {
@@ -272,10 +272,10 @@ export class TaskCompletionsService {
               },
             },
           },
-          Tasker: {
+          tasker: {
             include: { user: true },
           },
-          Payout: true,
+          payout: true,
         },
       });
 

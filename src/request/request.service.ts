@@ -195,7 +195,7 @@ export class RequestService {
           category: true,
           TaskerRequestInvitation: {
             include: {
-              Tasker: {
+              tasker: {
                 include: {
                   user: true,
                 },
@@ -302,7 +302,7 @@ export class RequestService {
         taskerId: tasker.id,
       },
       include: {
-        ServiceRequest: {
+        serviceRequest: {
           include: {
             user: true,
             category: true,
@@ -321,7 +321,7 @@ export class RequestService {
         category: true,
         TaskerRequestInvitation: {
           include: {
-            Tasker: {
+            tasker: {
               include: {
                 user: true,
               },
@@ -351,7 +351,7 @@ export class RequestService {
     const booking = await this.prisma.$transaction(async (tx) => {
       const invitation = await tx.taskerRequestInvitation.findUnique({
         where: { id: invitationId },
-        include: { ServiceRequest: true },
+        include: { serviceRequest: true },
       });
 
       if (!invitation) {
@@ -382,7 +382,7 @@ export class RequestService {
 
       const createdBooking = await tx.booking.create({
         data: {
-          userId: invitation.ServiceRequest.userId,
+          userId: invitation.serviceRequest.userId,
           taskerId,
           serviceRequestId: invitation.serviceRequestId,
           status: BookingStatus.AWAITING_PAYMENT,
@@ -410,13 +410,13 @@ export class RequestService {
       await this.prisma.taskerRequestInvitation.findUnique({
         where: { id: invitationId },
         include: {
-          ServiceRequest: true,
+          serviceRequest: true,
         },
       });
 
-    if (acceptedInvitation?.ServiceRequest.userId) {
+    if (acceptedInvitation?.serviceRequest.userId) {
       await this.notificationsService.enqueueNotification({
-        userId: acceptedInvitation.ServiceRequest.userId,
+        userId: acceptedInvitation.serviceRequest.userId,
         type: NotificationType.SERVICE_REQUEST,
         title: "Request accepted",
         message: "Your request has been accepted. Please proceed with payment.",

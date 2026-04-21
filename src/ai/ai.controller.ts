@@ -14,6 +14,7 @@ import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { AiService } from "./ai.service";
 import { ResumeService } from "./resume/resume.service";
 import { CreateTaskerProfileDto } from "./dto/create-tasker-profile.dto";
+import { SearchTaskersFromTranscriptionDto } from "./dto/search-taskers-from-transcription.dto";
 import { SearchTaskerDto } from "./dto/search-tasker.dto";
 import { UpsertTaskerProfileDto } from "./dto/upsert-tasker-profile.dto";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
@@ -33,6 +34,14 @@ export class AiController {
   @HttpCode(200)
   async semanticSearchTaskers(@Body() dto: SearchTaskerDto) {
     return this.aiService.semanticSearchTaskers(dto);
+  }
+
+  @Post("search-taskers/from-transcription")
+  @HttpCode(200)
+  async searchTaskersFromTranscription(
+    @Body() dto: SearchTaskersFromTranscriptionDto,
+  ) {
+    return this.aiService.searchTaskersFromTranscription(dto);
   }
 
   @Post("match-taskers")

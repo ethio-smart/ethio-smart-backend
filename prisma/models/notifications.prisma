@@ -6,7 +6,6 @@ model Notification {
   isRead    Boolean          @default(false)
   userId    String
   createdAt DateTime         @default(now())
-  title     String
   user      User             @relation(fields: [userId], references: [id])
 }
 

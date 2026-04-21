@@ -2,6 +2,7 @@ import { Test, TestingModule } from "@nestjs/testing";
 import { AiController } from "./ai.controller";
 import { AiService } from "./ai.service";
 import { ResumeService } from "./resume/resume.service";
+import { OriginalLanguageCode } from "./dto/search-taskers-from-transcription.dto";
 
 describe("AiController", () => {
   let controller: AiController;
@@ -9,6 +10,7 @@ describe("AiController", () => {
     semanticSearchTaskers: jest.Mock;
     matchTaskersFromProfile: jest.Mock;
     backfillTaskerAiArtifacts: jest.Mock;
+    searchTaskersFromTranscription: jest.Mock;
   };
   let resumeService: {
     generateResume: jest.Mock;
@@ -26,6 +28,7 @@ describe("AiController", () => {
             semanticSearchTaskers: jest.fn(),
             matchTaskersFromProfile: jest.fn(),
             backfillTaskerAiArtifacts: jest.fn(),
+            searchTaskersFromTranscription: jest.fn(),
           },
         },
         {
@@ -142,6 +145,51 @@ describe("AiController", () => {
       userId: "user-123",
       embeddingDimensions: 384,
       aiResume: '{"Name":"Tasker One"}',
+    });
+  });
+
+  it("searches taskers from manual transcription", async () => {
+    aiService.searchTaskersFromTranscription.mockResolvedValue({
+      translatedQuery: "electrician in Jimma",
+      results: [
+        {
+          taskerId: "tasker-1",
+          name: "Tasker One",
+          primarySkill: "Electrical",
+          experienceYears: 5,
+          similarityScore: 0.91,
+          rating: 4.8,
+          totalReviews: 42,
+          completionRate: 95,
+          pricePerHour: 120,
+        },
+      ],
+    });
+
+    const result = await controller.searchTaskersFromTranscription({
+      transcription: "mana harka elektirikii Jimmaa keessa",
+      originalLanguage: OriginalLanguageCode.OM,
+    });
+
+    expect(aiService.searchTaskersFromTranscription).toHaveBeenCalledWith({
+      transcription: "mana harka elektirikii Jimmaa keessa",
+      originalLanguage: OriginalLanguageCode.OM,
+    });
+    expect(result).toEqual({
+      translatedQuery: "electrician in Jimma",
+      results: [
+        {
+          taskerId: "tasker-1",
+          name: "Tasker One",
+          primarySkill: "Electrical",
+          experienceYears: 5,
+          similarityScore: 0.91,
+          rating: 4.8,
+          totalReviews: 42,
+          completionRate: 95,
+          pricePerHour: 120,
+        },
+      ],
     });
   });
 });

@@ -7,7 +7,6 @@ model Payment {
   booking   Booking       @relation(fields: [bookingId], references: [id])
   Payout    Payout?
   refund    Refund?
-  payout Payout?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

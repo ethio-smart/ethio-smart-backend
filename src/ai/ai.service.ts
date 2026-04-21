@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -10,6 +11,8 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { EmbeddingsService } from "./embeddings/embeddings.service";
 import { ResumeService } from "./resume/resume.service";
 import { CreateTaskerProfileDto } from "./dto/create-tasker-profile.dto";
+import { SearchTaskersFromTranscriptionDto } from "./dto/search-taskers-from-transcription.dto";
+import { IAiProvider } from "./interfaces/ai.interface";
 import { SearchTaskerDto } from "./dto/search-tasker.dto";
 import { MatchedTaskerDto } from "./dto/match-tasker.dto";
 import { UpsertTaskerProfileDto } from "./dto/upsert-tasker-profile.dto";
@@ -35,6 +38,11 @@ export type UpsertTaskerProfileResult = {
 
 export type BackfillTaskerAiArtifactsResult = UpsertTaskerProfileResult;
 
+export type SearchTaskersFromTranscriptionResult = {
+  translatedQuery: string;
+  results: MatchedTaskerDto[];
+};
+
 type UpsertTaskerProfileOptions = {
   // Set false to update profile fields without regenerating AI artifacts.
   generateAiArtifacts?: boolean;
@@ -49,6 +57,7 @@ export class AiService {
     private readonly prisma: PrismaService,
     private readonly embeddingsService: EmbeddingsService,
     private readonly resumeService: ResumeService,
+    @Inject("AI_SERVICE") private readonly aiProvider: IAiProvider,
   ) {}
 
   async upsertTaskerProfile(
@@ -274,6 +283,38 @@ export class AiService {
     });
   }
 
+  async searchTaskersFromTranscription(
+    dto: SearchTaskersFromTranscriptionDto,
+  ): Promise<SearchTaskersFromTranscriptionResult> {
+    const transcription = dto.transcription.trim();
+
+    if (!transcription) {
+      throw new BadRequestException("transcription is required");
+    }
+
+    const translatedQuery = await this.translateTranscriptionToEnglish(
+      transcription,
+      dto.originalLanguage,
+    );
+
+    const results = await this.semanticSearchTaskers({
+      query: translatedQuery,
+      location: dto.location,
+      limit: dto.limit,
+      availability: dto.availability,
+      verifiedOnly: dto.verifiedOnly,
+      minRating: dto.minRating,
+      minCompletionRate: dto.minCompletionRate,
+      minPricePerHour: dto.minPricePerHour,
+      maxPricePerHour: dto.maxPricePerHour,
+    });
+
+    return {
+      translatedQuery,
+      results,
+    };
+  }
+
   async semanticSearchTaskers(
     dto: SearchTaskerDto,
   ): Promise<MatchedTaskerDto[]> {
@@ -489,6 +530,32 @@ export class AiService {
       );
       throw new InternalServerErrorException("Failed to search taskers");
     }
+  }
+
+  private async translateTranscriptionToEnglish(
+    transcription: string,
+    originalLanguage?: string,
+  ): Promise<string> {
+    const prompt = [
+      "Translate the following user voice transcription into concise English search query text.",
+      "Return only the translated English text, with no quotes, markdown, or explanation.",
+      originalLanguage
+        ? `Original language: ${originalLanguage}`
+        : "Source language: unknown local language",
+      `Transcription: ${transcription}`,
+      "If the input is already English, return it as-is but still normalize it into a clean search phrase.",
+    ].join("\n");
+
+    const translated = await this.aiProvider.chat(prompt);
+    const normalized = translated.trim().replace(/\s+/g, " ");
+
+    if (!normalized) {
+      throw new InternalServerErrorException(
+        "Failed to translate transcription into English",
+      );
+    }
+
+    return normalized;
   }
 
   private toPgVectorLiteral(values: number[]): string {

@@ -3,6 +3,8 @@ import { AiService } from "./ai.service";
 import { PrismaService } from "../../prisma/prisma.service";
 import { EmbeddingsService } from "./embeddings/embeddings.service";
 import { ResumeService } from "./resume/resume.service";
+import { IAiProvider } from "./interfaces/ai.interface";
+import { OriginalLanguageCode } from "./dto/search-taskers-from-transcription.dto";
 
 describe("AiService", () => {
   let service: AiService;
@@ -20,6 +22,7 @@ describe("AiService", () => {
   let embeddingsService: {
     generateEmbedding: jest.Mock;
   };
+  let aiProvider: IAiProvider & { chat: jest.Mock };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -49,6 +52,13 @@ describe("AiService", () => {
           provide: ResumeService,
           useValue: {
             generateResume: jest.fn(),
+            generateResumeForTasker: jest.fn(),
+          },
+        },
+        {
+          provide: "AI_SERVICE",
+          useValue: {
+            chat: jest.fn(),
           },
         },
       ],
@@ -57,6 +67,7 @@ describe("AiService", () => {
     service = module.get<AiService>(AiService);
     prismaService = module.get(PrismaService);
     embeddingsService = module.get(EmbeddingsService);
+    aiProvider = module.get("AI_SERVICE");
   });
 
   it("should be defined", () => {
@@ -95,5 +106,19 @@ describe("AiService", () => {
 
     expect(queryArg.values).toContain("%Jimma%");
     expect(queryArg.values).not.toContain("%Adama%");
+  });
+
+  it("translates manual transcription before searching", async () => {
+    aiProvider.chat.mockResolvedValue("electrician in Jimma");
+    embeddingsService.generateEmbedding.mockResolvedValue([0.1, 0.2]);
+    prismaService.$queryRaw.mockResolvedValue([]);
+
+    const result = await service.searchTaskersFromTranscription({
+      transcription: "mana harka elektirikii Jimmaa keessa",
+      originalLanguage: OriginalLanguageCode.OM,
+    });
+
+    expect(aiProvider.chat).toHaveBeenCalled();
+    expect(result.translatedQuery).toBe("electrician in Jimma");
   });
 });

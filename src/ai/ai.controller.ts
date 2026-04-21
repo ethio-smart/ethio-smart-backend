@@ -134,4 +134,13 @@ export class AiController {
     const resume = await this.resumeService.generateResumeForTasker(taskerId);
     return { resume };
   }
+
+  @Post("taskers/backfill-ai-artifacts")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  async backfillTaskerAiArtifacts(
+    @Body() dto: { taskerId?: string; userId?: string },
+  ) {
+    return this.aiService.backfillTaskerAiArtifacts(dto);
+  }
 }

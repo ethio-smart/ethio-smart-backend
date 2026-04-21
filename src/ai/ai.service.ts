@@ -33,6 +33,8 @@ export type UpsertTaskerProfileResult = {
   aiResume: string | null;
 };
 
+export type BackfillTaskerAiArtifactsResult = UpsertTaskerProfileResult;
+
 type UpsertTaskerProfileOptions = {
   // Set false to update profile fields without regenerating AI artifacts.
   generateAiArtifacts?: boolean;
@@ -184,6 +186,92 @@ export class AiService {
         generateAiArtifacts: true,
       },
     );
+  }
+
+  async backfillTaskerAiArtifacts(params: {
+    taskerId?: string;
+    userId?: string;
+  }): Promise<BackfillTaskerAiArtifactsResult> {
+    const resolvedTasker = await this.resolveTaskerForAiBackfill(params);
+
+    const reviewComments = await this.loadRecentReviewComments(
+      resolvedTasker.id,
+    );
+
+    const serviceTitles = resolvedTasker.services
+      .map((service) => service.title)
+      .filter((value): value is string => Boolean(value));
+    const categoryNames = resolvedTasker.services
+      .map((service) => service.category?.name)
+      .filter((value): value is string => Boolean(value));
+
+    const completedBookings = await this.prisma.booking.count({
+      where: {
+        taskerId: resolvedTasker.id,
+        status: "COMPLETED",
+      },
+    });
+
+    const totalBookings = await this.prisma.booking.count({
+      where: {
+        taskerId: resolvedTasker.id,
+      },
+    });
+
+    const completionRate =
+      totalBookings > 0 ? (completedBookings / totalBookings) * 100 : 0;
+
+    const name =
+      `${resolvedTasker.user.firstName ?? ""} ${resolvedTasker.user.lastName ?? ""}`
+        .replace(/\s+/g, " ")
+        .trim();
+
+    const profileText = this.buildSemanticProfileText({
+      name: name || resolvedTasker.user.email,
+      bio: resolvedTasker.bio ?? undefined,
+      languages: resolvedTasker.languages ?? [],
+      services: Array.from(new Set([...serviceTitles, ...categoryNames])),
+      rating: resolvedTasker.rating,
+      totalReviews: resolvedTasker.totalReviews,
+      completionRate,
+      reviewComments,
+    });
+
+    const embedding = this.assertValidEmbedding(
+      await this.embeddingsService.generateEmbedding(profileText),
+      "Tasker profile embedding",
+      true,
+    );
+
+    const resumePayload = await this.resumeService.generateResumeForTasker(
+      resolvedTasker.id,
+    );
+
+    return this.prisma.$transaction(async (tx) => {
+      const tasker = await tx.tasker.update({
+        where: { id: resolvedTasker.id },
+        data: {
+          aiResume: JSON.stringify(resumePayload),
+        },
+        select: {
+          id: true,
+          userId: true,
+          aiResume: true,
+        },
+      });
+
+      const vectorLiteral = this.toPgVectorLiteral(embedding);
+      await tx.$executeRaw(
+        Prisma.sql`UPDATE "Tasker" SET "embedding" = ${vectorLiteral}::vector WHERE "id" = ${tasker.id}`,
+      );
+
+      return {
+        taskerId: tasker.id,
+        userId: tasker.userId,
+        embeddingDimensions: embedding.length,
+        aiResume: tasker.aiResume,
+      };
+    });
   }
 
   async semanticSearchTaskers(
@@ -581,6 +669,41 @@ export class AiService {
         .map((service) => `${service} projects`),
       education: "N/A",
     };
+  }
+
+  private async resolveTaskerForAiBackfill(params: {
+    taskerId?: string;
+    userId?: string;
+  }) {
+    if (!params.taskerId?.trim() && !params.userId?.trim()) {
+      throw new BadRequestException("taskerId or userId is required");
+    }
+
+    const tasker = await this.prisma.tasker.findFirst({
+      where: params.taskerId?.trim()
+        ? { id: params.taskerId.trim() }
+        : { userId: params.userId?.trim() },
+      include: {
+        user: true,
+        services: {
+          include: { category: true },
+          where: { isActive: true },
+          orderBy: { createdAt: "desc" },
+        },
+      },
+    });
+
+    if (!tasker) {
+      throw new NotFoundException("Tasker not found");
+    }
+
+    if (params.userId?.trim() && tasker.userId !== params.userId.trim()) {
+      throw new BadRequestException(
+        "The provided userId does not belong to the provided taskerId",
+      );
+    }
+
+    return tasker;
   }
 
   private async loadRecentReviewComments(taskerId: string): Promise<string[]> {

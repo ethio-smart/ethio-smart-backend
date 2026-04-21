@@ -5,6 +5,11 @@ import { ResumeService } from "./resume/resume.service";
 
 describe("AiController", () => {
   let controller: AiController;
+  let aiService: {
+    semanticSearchTaskers: jest.Mock;
+    matchTaskersFromProfile: jest.Mock;
+    backfillTaskerAiArtifacts: jest.Mock;
+  };
   let resumeService: {
     generateResume: jest.Mock;
     generateResumeForUser: jest.Mock;
@@ -20,6 +25,7 @@ describe("AiController", () => {
           useValue: {
             semanticSearchTaskers: jest.fn(),
             matchTaskersFromProfile: jest.fn(),
+            backfillTaskerAiArtifacts: jest.fn(),
           },
         },
         {
@@ -34,6 +40,7 @@ describe("AiController", () => {
     }).compile();
 
     controller = module.get<AiController>(AiController);
+    aiService = module.get(AiService);
     resumeService = module.get(ResumeService);
   });
 
@@ -112,6 +119,29 @@ describe("AiController", () => {
         Skills: ["Electrical installation", "Amharic", "English"],
         Education: "N/A",
       },
+    });
+  });
+
+  it("backfills tasker AI artifacts", async () => {
+    aiService.backfillTaskerAiArtifacts.mockResolvedValue({
+      taskerId: "tasker-123",
+      userId: "user-123",
+      embeddingDimensions: 384,
+      aiResume: '{"Name":"Tasker One"}',
+    });
+
+    const result = await controller.backfillTaskerAiArtifacts({
+      taskerId: "tasker-123",
+    });
+
+    expect(aiService.backfillTaskerAiArtifacts).toHaveBeenCalledWith({
+      taskerId: "tasker-123",
+    });
+    expect(result).toEqual({
+      taskerId: "tasker-123",
+      userId: "user-123",
+      embeddingDimensions: 384,
+      aiResume: '{"Name":"Tasker One"}',
     });
   });
 });

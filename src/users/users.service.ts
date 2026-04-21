@@ -104,7 +104,6 @@ async createTasker(userId: string, dto: CreateTaskerDto) {
   return createdTasker;
 }
 
-   
 async getTaskersByCategory(categoryId: string) {
   return this.prisma.tasker.findMany({
     where: {

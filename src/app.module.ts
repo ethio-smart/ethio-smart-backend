@@ -29,7 +29,7 @@ import { TaskCompletionsModule } from "./task-completions/task-completions.modul
     RequestModule,
     DisputesModule,
     TaskCompletionsModule,
-    //AiModule,
+    AiModule,
   ],
   controllers: [AppController],
   providers: [AppService],

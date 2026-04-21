@@ -12,6 +12,7 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { BookingsService } from './bookings.service';
 import { UpdateBookingStatusDto } from './dto/update-booking-status.dto';
 import { CreateReviewDto } from './dto/create-review.dto';
+import { UpdateBookingDateDto } from './dto/updateBookingDate.dto';
 
 @Controller('bookings')
 export class BookingsController {
@@ -41,8 +42,6 @@ export class BookingsController {
     return this.bookingsService.getCompletedBookingsForPayout(taskerId);
   }
 
-  // PUBLIC: get a single booking (basic info)
-  // (Removed from controller to match "tasker accept -> booking created" flow.)
 
   // TASKER: update booking lifecycle status (e.g. IN_PROGRESS, COMPLETED)
   @Patch(':id/status')
@@ -55,6 +54,22 @@ export class BookingsController {
     const taskerId = req.user.taskerId;
     return this.bookingsService.updateStatus(taskerId, id, dto.status);
   }
+
+@Patch(':id/reschedule')
+@UseGuards(JwtAuthGuard)
+updateSchedule(
+  @Req() req,
+  @Param('id') id: string,
+  @Body() dto: UpdateBookingDateDto,
+) {
+  const userId = req.user.userId;
+  return this.bookingsService.updateSchedule(
+    userId,
+    id,
+    dto.preferedDate,
+  );
+}
+
 
   // CUSTOMER: initialize a payment for a booking using the existing payment module
   @Post(':id/pay')

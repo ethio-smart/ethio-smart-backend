@@ -276,6 +276,53 @@ export class BookingsService {
     });
   }
 
+
+ async updateSchedule(
+  userId: string | null,
+  bookingId: string,
+  preferedDate?: string,
+) {
+  const booking = await this.prisma.booking.findUnique({
+    where: { id: bookingId },
+    include: {
+      user: true,
+      tasker: { include: { user: true } },
+      payment: true,
+    },
+  });
+
+  if (!booking) {
+    throw new NotFoundException('Booking not found');
+  }
+
+  const isCustomer = booking.userId === userId;
+  const isTasker = booking.tasker?.userId === userId;
+
+  if (!isCustomer && !isTasker) {
+    throw new ForbiddenException(
+      'You can only reschedule bookings that involve you',
+    );
+  }
+
+  if (booking.status === 'COMPLETED') {
+    throw new BadRequestException(
+      'Cannot reschedule a completed booking',
+    );
+  }
+
+  return this.prisma.booking.update({
+    where: { id: bookingId },
+    data: { serviceRequest: {
+      update: {
+        preferedDate: preferedDate ? new Date(preferedDate) : null,
+      },
+    }
+    },
+  });
+}
+
+       
+
   /**
    * Convenience helper that ties bookings to the existing payment module.
    * It forces the correct bookingId and can default the amount from the request budget.

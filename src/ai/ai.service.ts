@@ -14,7 +14,7 @@ import { CreateTaskerProfileDto } from "./dto/create-tasker-profile.dto";
 import { SearchTaskersFromTranscriptionDto } from "./dto/search-taskers-from-transcription.dto";
 import { IAiProvider } from "./interfaces/ai.interface";
 import { SearchTaskerDto } from "./dto/search-tasker.dto";
-import { MatchedTaskerDto } from "./dto/match-tasker.dto";
+import { MatchConfidence, MatchedTaskerDto } from "./dto/match-tasker.dto";
 import { UpsertTaskerProfileDto } from "./dto/upsert-tasker-profile.dto";
 
 type SemanticTaskerRow = {
@@ -27,6 +27,12 @@ type SemanticTaskerRow = {
   totalReviews: number;
   completionRate: number;
   pricePerHour: number | null;
+};
+
+type TaskerExplanation = {
+  matchConfidence: MatchConfidence;
+  recommendationReasons: string[];
+  trustWarnings: string[];
 };
 
 export type UpsertTaskerProfileResult = {
@@ -340,6 +346,7 @@ export class AiService {
     );
 
     return this.searchTaskersByEmbedding(queryEmbedding, {
+      query: dto.query,
       limit,
       location: locationFilter,
       availability: dto.availability,
@@ -372,6 +379,7 @@ export class AiService {
     );
 
     return this.searchTaskersByEmbedding(profileEmbedding, {
+      query: profileText,
       limit,
       location: profile.location,
     });
@@ -406,6 +414,7 @@ export class AiService {
   private async searchTaskersByEmbedding(
     queryEmbedding: number[],
     filters: {
+      query?: string;
       limit: number;
       location?: string;
       availability?: boolean;
@@ -511,7 +520,7 @@ export class AiService {
         `,
       );
 
-      return rows.map((row) => ({
+      const normalizedRows = rows.map((row) => ({
         taskerId: row.taskerId,
         name: row.name,
         primarySkill: row.primarySkill,
@@ -522,6 +531,17 @@ export class AiService {
         completionRate: Number(row.completionRate ?? 0),
         pricePerHour:
           row.pricePerHour === null ? null : Number(row.pricePerHour),
+      }));
+
+      const averagePrice = this.calculateAveragePrice(normalizedRows);
+
+      return normalizedRows.map((tasker) => ({
+        ...tasker,
+        ...this.generateTaskerExplanation(
+          filters.query ?? "",
+          tasker,
+          averagePrice,
+        ),
       }));
     } catch (error) {
       this.logger.error(
@@ -556,6 +576,131 @@ export class AiService {
     }
 
     return normalized;
+  }
+
+  private calculateAveragePrice(
+    taskers: Array<{ pricePerHour: number | null }>,
+  ): number {
+    const prices = taskers
+      .map((tasker) => tasker.pricePerHour)
+      .filter(
+        (price): price is number => price !== null && Number.isFinite(price),
+      );
+
+    if (prices.length === 0) {
+      return 0;
+    }
+
+    const total = prices.reduce((sum, price) => sum + price, 0);
+    return total / prices.length;
+  }
+
+  private generateTaskerExplanation(
+    query: string,
+    tasker: {
+      primarySkill: string;
+      similarityScore: number;
+      rating: number;
+      totalReviews: number;
+      completionRate: number;
+      pricePerHour: number | null;
+      experienceYears: number;
+    },
+    averagePrice: number,
+  ): TaskerExplanation {
+    const normalizedQuery = query.toLowerCase();
+    const normalizedSkill = tasker.primarySkill.toLowerCase();
+    const completionRateRatio = this.toCompletionRateRatio(
+      tasker.completionRate,
+    );
+
+    const matchConfidence: MatchConfidence =
+      tasker.similarityScore >= 0.75
+        ? "High"
+        : tasker.similarityScore >= 0.45
+          ? "Medium"
+          : "Low";
+
+    const reasons: string[] = [];
+
+    if (
+      normalizedQuery &&
+      normalizedSkill &&
+      normalizedQuery.includes(normalizedSkill)
+    ) {
+      reasons.push(`Matches your request for ${tasker.primarySkill}`);
+    }
+
+    if (tasker.similarityScore >= 0.75) {
+      reasons.push("Strong semantic match for your request");
+    } else if (tasker.similarityScore >= 0.45) {
+      reasons.push("Relevant match for your request");
+    }
+
+    if (tasker.rating >= 4.5) {
+      reasons.push("Highly rated professional");
+    }
+
+    if (tasker.totalReviews >= 20) {
+      reasons.push("Trusted by many customers");
+    }
+
+    if (completionRateRatio >= 0.9) {
+      reasons.push("Strong completion history");
+    } else if (completionRateRatio >= 0.7) {
+      reasons.push("Reliable job completion history");
+    }
+
+    if (
+      tasker.pricePerHour !== null &&
+      averagePrice > 0 &&
+      tasker.pricePerHour < averagePrice
+    ) {
+      reasons.push("Affordable hourly pricing");
+    }
+
+    if (tasker.experienceYears >= 5) {
+      reasons.push("Experienced worker");
+    }
+
+    const recommendationReasons = reasons.slice(0, 5);
+
+    const warnings: string[] = [];
+
+    if (tasker.rating === 0) {
+      warnings.push("No customer reviews yet");
+    }
+
+    if (tasker.totalReviews === 0) {
+      warnings.push("New profile with limited feedback");
+    }
+
+    if (tasker.completionRate === 0) {
+      warnings.push("No completed jobs recorded yet");
+    }
+
+    if (tasker.similarityScore < 0.35) {
+      warnings.push("Weak match compared with other results");
+    }
+
+    return {
+      matchConfidence,
+      recommendationReasons,
+      trustWarnings: warnings.slice(0, 3),
+    };
+  }
+
+  private toCompletionRateRatio(completionRate: number): number {
+    if (!Number.isFinite(completionRate)) {
+      return 0;
+    }
+
+    // Accept both ratio format (0-1) and percentage format (0-100).
+    if (completionRate > 1) {
+      return completionRate / 100;
+    }
+
+    return completionRate;
   }
 
   private toPgVectorLiteral(values: number[]): string {

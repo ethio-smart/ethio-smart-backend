@@ -1,5 +1,7 @@
 import { ApiProperty } from "@nestjs/swagger";
 
+export type MatchConfidence = "High" | "Medium" | "Low";
+
 export class MatchedTaskerDto {
   @ApiProperty({
     example: "c9f4c8a5-4c3a-4f5b-91d0-3e28e3aef123",
@@ -55,4 +57,29 @@ export class MatchedTaskerDto {
     nullable: true,
   })
   pricePerHour!: number | null;
+
+  @ApiProperty({
+    example: "High",
+    enum: ["High", "Medium", "Low"],
+    description: "Overall confidence level for this match",
+  })
+  matchConfidence!: MatchConfidence;
+
+  @ApiProperty({
+    example: [
+      "Matches your request for Electrician",
+      "Strong semantic match for your request",
+      "Highly rated professional",
+    ],
+    description: "Top reasons this tasker is recommended",
+    type: [String],
+  })
+  recommendationReasons!: string[];
+
+  @ApiProperty({
+    example: ["No customer reviews yet", "New profile with limited feedback"],
+    description: "Potential trust or quality caveats to surface to users",
+    type: [String],
+  })
+  trustWarnings!: string[];
 }

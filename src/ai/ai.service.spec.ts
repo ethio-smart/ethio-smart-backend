@@ -121,4 +121,57 @@ describe("AiService", () => {
     expect(aiProvider.chat).toHaveBeenCalled();
     expect(result.translatedQuery).toBe("electrician in Jimma");
   });
+
+  it("adds explanation, confidence, and warnings to semantic search results", async () => {
+    embeddingsService.generateEmbedding.mockResolvedValue([0.3, 0.4]);
+    prismaService.$queryRaw.mockResolvedValue([
+      {
+        taskerId: "tasker-1",
+        name: "Abel Tesfaye",
+        primarySkill: "Cleaning",
+        experienceYears: 6,
+        similarityScore: 0.81,
+        rating: 4.8,
+        totalReviews: 40,
+        completionRate: 92,
+        pricePerHour: 20,
+      },
+      {
+        taskerId: "tasker-2",
+        name: "New Worker",
+        primarySkill: "Cleaning",
+        experienceYears: 1,
+        similarityScore: 0.25,
+        rating: 0,
+        totalReviews: 0,
+        completionRate: 0,
+        pricePerHour: 40,
+      },
+    ]);
+
+    const result = await service.semanticSearchTaskers({
+      query: "Looking for cleaning service",
+      limit: 2,
+    });
+
+    expect(result[0].matchConfidence).toBe("High");
+    expect(result[0].recommendationReasons).toEqual(
+      expect.arrayContaining([
+        "Matches your request for Cleaning",
+        "Strong semantic match for your request",
+        "Highly rated professional",
+        "Trusted by many customers",
+      ]),
+    );
+    expect(result[0].trustWarnings).toEqual([]);
+
+    expect(result[1].matchConfidence).toBe("Low");
+    expect(result[1].trustWarnings).toEqual(
+      expect.arrayContaining([
+        "No customer reviews yet",
+        "New profile with limited feedback",
+        "No completed jobs recorded yet",
+      ]),
+    );
+  });
 });

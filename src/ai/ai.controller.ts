@@ -146,8 +146,12 @@ export class AiController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   async backfillTaskerAiArtifacts(
-    @Body() dto: { taskerId?: string; userId?: string },
+    @Req() req: { user?: { userId?: string; id?: string } },
+    @Body() dto: { taskerId?: string; userId?: string } = {},
   ) {
-    return this.aiService.backfillTaskerAiArtifacts(dto);
+    return this.aiService.backfillTaskerAiArtifacts({
+      ...dto,
+      userId: dto.userId ?? req.user?.userId ?? req.user?.id,
+    });
   }
 }

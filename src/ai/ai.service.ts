@@ -214,6 +214,7 @@ export class AiService {
     taskerId?: string;
     userId?: string;
   }): Promise<BackfillTaskerAiArtifactsResult> {
+    params ??= {};
     const resolvedTasker = await this.resolveTaskerForAiBackfill(params);
 
     const reviewComments = await this.loadRecentReviewComments(
@@ -504,7 +505,7 @@ export class AiService {
           SELECT
             t."id" AS "taskerId",
             TRIM(CONCAT(u."firstName", ' ', u."lastName")) AS "name",
-            COALESCE(primary_service."categoryName", primary_service."title", 'General') AS "primarySkill",
+            COALESCE(primary_service."title", primary_service."categoryName", 'General') AS "primarySkill",
             GREATEST(EXTRACT(YEAR FROM AGE(NOW(), t."createdAt"))::int, 0) AS "experienceYears",
             (1 - (t."embedding" <=> ${vectorLiteral}::vector))::float AS "similarityScore",
             COALESCE(t."rating", 0)::float AS "rating",
@@ -1019,6 +1020,8 @@ export class AiService {
     taskerId?: string;
     userId?: string;
   }) {
+    params ??= {};
+
     if (!params.taskerId?.trim() && !params.userId?.trim()) {
       throw new BadRequestException("taskerId or userId is required");
     }

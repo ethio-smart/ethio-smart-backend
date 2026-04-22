@@ -135,18 +135,44 @@ describe("AiController", () => {
       aiResume: '{"Name":"Tasker One"}',
     });
 
-    const result = await controller.backfillTaskerAiArtifacts({
-      taskerId: "tasker-123",
-    });
+    const result = await controller.backfillTaskerAiArtifacts(
+      {
+        user: { userId: "user-123" },
+      },
+      {
+        taskerId: "tasker-123",
+      },
+    );
 
     expect(aiService.backfillTaskerAiArtifacts).toHaveBeenCalledWith({
       taskerId: "tasker-123",
+      userId: "user-123",
     });
     expect(result).toEqual({
       taskerId: "tasker-123",
       userId: "user-123",
       embeddingDimensions: 384,
       aiResume: '{"Name":"Tasker One"}',
+    });
+  });
+
+  it("backfills tasker AI artifacts from authenticated user when body is empty", async () => {
+    aiService.backfillTaskerAiArtifacts.mockResolvedValue({
+      taskerId: "tasker-123",
+      userId: "user-123",
+      embeddingDimensions: 384,
+      aiResume: '{"Name":"Tasker One"}',
+    });
+
+    await controller.backfillTaskerAiArtifacts(
+      {
+        user: { userId: "user-123" },
+      },
+      {},
+    );
+
+    expect(aiService.backfillTaskerAiArtifacts).toHaveBeenCalledWith({
+      userId: "user-123",
     });
   });
 

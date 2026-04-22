@@ -4,14 +4,14 @@ import {
   Patch,
   Param,
   Body,
+  Post,
   UseGuards,
   Request,
-  NotFoundException,
 } from "@nestjs/common";
 import { UsersService } from "./users.service";
 import { JwtAuthGuard } from "src/auth/jwt-auth.guard";
 import { UpdateTaskerDto } from "./dto/update-tasker.dto";
-import { UpdateUserDto } from "./dto/update-user.dto";
+import { BackfillTaskerEmbeddingsDto } from "./dto/backfill-tasker-embeddings.dto";
 
 @Controller("admin")
 @UseGuards(JwtAuthGuard) // only authenticated admins
@@ -78,6 +78,11 @@ export class UsersController {
     @Body() dto: UpdateTaskerDto,
   ) {
     return this.usersService.updateTasker(taskerId, dto);
+  }
+
+  @Post("taskers/embeddings/backfill")
+  backfillTaskerEmbeddings(@Body()dto: BackfillTaskerEmbeddingsDto = {},) {
+    return this.usersService.backfillTaskerEmbeddings(dto);
   }
 
   // ----------------- ADMIN PROFILE -----------------

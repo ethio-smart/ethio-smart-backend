@@ -40,33 +40,42 @@ model Otp {
 }
 
 model Tasker {
-  id                      String                    @id @default(uuid())
-  userId                  String                    @unique
-  status                  TaskerStatus              @default(PENDING)
-  location                String?
-  bio                     String?
-  languages               String[]
-  availability            Boolean                   @default(true)
-  rating                  Float                     @default(0)
-  totalReviews            Int                       @default(0)
-  totalEarnings           Float                     @default(0)
-  isVerified              Boolean                   @default(false)
-  createdAt               DateTime                  @default(now())
-  updatedAt               DateTime                  @updatedAt
-  aiResume                String?
-  embedding               Unsupported("vector")?
-  resumeUrl               String?
-  bankAccountNumber       String?
-  bankName                String?
-  certifications          String[]
-  nationalIdNumber        String?
-  proposalVideoUrl        String?
-  bookings                Booking[]
-  Payout                  Payout[]
-  reviews                 Review[]
-  services                Service[]
-  serviceRequests         ServiceRequest[]
-  TaskCompletion          TaskCompletion[]
-  user                    User                      @relation(fields: [userId], references: [id])
-  TaskerRequestInvitation TaskerRequestInvitation[]
+  id        String   @id @default(uuid())
+
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id])
+
+  status       TaskerStatus @default(PENDING)
+  location     String?
+  bio          String?
+  languages    String[]
+
+  resumeUrl         String?
+  aiResume          String?
+  embedding         Unsupported("vector(384)")?
+
+  bankName          String?
+  bankAccountNumber String?
+  nationalIdNumber  String?
+
+  certifications    String[]
+  proposalVideoUrl  String?
+
+  availability Boolean      @default(true)
+
+  rating        Float       @default(0)
+  totalReviews  Int         @default(0)
+  totalEarnings Float       @default(0)
+  isVerified    Boolean     @default(false)
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  services        Service[]
+  bookings        Booking[]
+  taskCompletions TaskCompletion[]   
+  reviews         Review[]
+  payouts         Payout[]           
+  serviceRequests ServiceRequest[]
+  invitations     TaskerRequestInvitation[] 
 }

@@ -1,13 +1,31 @@
-import { ApiProperty } from "@nestjs/swagger";
-import { IsOptional, IsString, IsNumber, IsBoolean } from "class-validator";
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
+import {
+  IsBoolean,
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+} from "class-validator";
+import { OriginalLanguageCode } from "./search-taskers-from-transcription.dto";
 
 export class SearchTaskerDto {
   @ApiProperty({
     example: "Fix house electrical wiring",
-    description: "Search query describing the service needed",
+    description:
+      "Search query describing the service needed, or transcribed text to translate when originalLanguage is provided",
   })
   @IsString()
   query!: string;
+
+  @ApiPropertyOptional({
+    enum: OriginalLanguageCode,
+    example: OriginalLanguageCode.OM,
+    description:
+      "Original language of the query text. Use om or amh when the query is in Afan Oromo or Amharic.",
+  })
+  @IsOptional()
+  @IsEnum(OriginalLanguageCode)
+  originalLanguage?: OriginalLanguageCode;
 
   @ApiProperty({
     example: "Jimma",

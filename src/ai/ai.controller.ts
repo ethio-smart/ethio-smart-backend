@@ -33,11 +33,9 @@ export class AiController {
   @Post("search-taskers")
   @HttpCode(200)
   async semanticSearchTaskers(@Body() dto: SearchTaskerDto) {
-    return this.aiService.semanticSearchTaskers(dto);
+    return this.aiService.semanticSearchTaskersWithTranslation(dto);
   }
 
-  @Post("search-taskers/from-transcription")
-  @HttpCode(200)
   async searchTaskersFromTranscription(
     @Body() dto: SearchTaskersFromTranscriptionDto,
   ) {

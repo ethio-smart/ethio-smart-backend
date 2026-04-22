@@ -49,6 +49,12 @@ export type SearchTaskersFromTranscriptionResult = {
   results: MatchedTaskerDto[];
 };
 
+export type SemanticSearchTaskersResult = {
+  originalQuery: string;
+  translatedQuery: string;
+  results: MatchedTaskerDto[];
+};
+
 type UpsertTaskerProfileOptions = {
   // Set false to update profile fields without regenerating AI artifacts.
   generateAiArtifacts?: boolean;
@@ -58,6 +64,7 @@ type UpsertTaskerProfileOptions = {
 export class AiService {
   private readonly logger = new Logger(AiService.name);
   private readonly upsertTxMaxAttempts = 2;
+  private readonly searchQueryMaxAttempts = 2;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -292,14 +299,8 @@ export class AiService {
   async searchTaskersFromTranscription(
     dto: SearchTaskersFromTranscriptionDto,
   ): Promise<SearchTaskersFromTranscriptionResult> {
-    const transcription = dto.transcription.trim();
-
-    if (!transcription) {
-      throw new BadRequestException("transcription is required");
-    }
-
-    const translatedQuery = await this.translateTranscriptionToEnglish(
-      transcription,
+    const translatedQuery = await this.resolveSearchQuery(
+      dto.transcription,
       dto.originalLanguage,
     );
 
@@ -335,18 +336,22 @@ export class AiService {
       }
     }
 
+    const query = await this.resolveSearchQuery(
+      dto.query,
+      dto.originalLanguage,
+    );
     const limit = dto.limit ?? 10;
     const explicitLocation = this.normalizeLocation(dto.location);
-    const inferredLocation = this.extractLocationFromQuery(dto.query);
+    const inferredLocation = this.extractLocationFromQuery(query);
     const locationFilter = explicitLocation ?? inferredLocation;
 
     const queryEmbedding = this.assertValidEmbedding(
-      await this.embeddingsService.generateEmbedding(dto.query),
+      await this.embeddingsService.generateEmbedding(query),
       "Search query embedding",
     );
 
     return this.searchTaskersByEmbedding(queryEmbedding, {
-      query: dto.query,
+      query,
       limit,
       location: locationFilter,
       availability: dto.availability,
@@ -356,6 +361,28 @@ export class AiService {
       minPricePerHour: dto.minPricePerHour,
       maxPricePerHour: dto.maxPricePerHour,
     });
+  }
+
+  async semanticSearchTaskersWithTranslation(
+    dto: SearchTaskerDto,
+  ): Promise<SemanticSearchTaskersResult> {
+    const originalQuery = dto.query.trim();
+    const translatedQuery = await this.resolveSearchQuery(
+      dto.query,
+      dto.originalLanguage,
+    );
+
+    const results = await this.semanticSearchTaskers({
+      ...dto,
+      query: translatedQuery,
+      originalLanguage: undefined,
+    });
+
+    return {
+      originalQuery,
+      translatedQuery,
+      results,
+    };
   }
 
   async matchTaskersFromProfile(
@@ -473,9 +500,7 @@ export class AiService {
 
     const whereClause = Prisma.join(conditions, " AND ");
 
-    try {
-      const rows = await this.prisma.$queryRaw<SemanticTaskerRow[]>(
-        Prisma.sql`
+    const searchQuerySql = Prisma.sql`
           SELECT
             t."id" AS "taskerId",
             TRIM(CONCAT(u."firstName", ' ', u."lastName")) AS "name",
@@ -517,8 +542,11 @@ export class AiService {
           WHERE ${whereClause}
           ORDER BY t."embedding" <=> ${vectorLiteral}::vector ASC
           LIMIT ${limit}
-        `,
-      );
+        `;
+
+    try {
+      const rows =
+        await this.executeSemanticSearchWithReconnectRetry(searchQuerySql);
 
       const normalizedRows = rows.map((row) => ({
         taskerId: row.taskerId,
@@ -552,6 +580,62 @@ export class AiService {
     }
   }
 
+  private async executeSemanticSearchWithReconnectRetry(
+    query: Prisma.Sql,
+  ): Promise<SemanticTaskerRow[]> {
+    for (let attempt = 1; attempt <= this.searchQueryMaxAttempts; attempt++) {
+      try {
+        return await this.prisma.$queryRaw<SemanticTaskerRow[]>(query);
+      } catch (error) {
+        const canRetry = this.isRetryablePrismaConnectionError(error);
+        const hasNextAttempt = attempt < this.searchQueryMaxAttempts;
+
+        if (!canRetry || !hasNextAttempt) {
+          throw error;
+        }
+
+        this.logger.warn(
+          "Semantic search query lost DB connection, retrying after reconnect",
+        );
+
+        await this.prisma.$disconnect();
+        await this.prisma.$connect();
+      }
+    }
+
+    return [];
+  }
+
+  private isRetryablePrismaConnectionError(error: unknown): boolean {
+    if (!error || typeof error !== "object") {
+      return false;
+    }
+
+    const maybePrismaError = error as {
+      code?: string;
+      message?: string;
+      name?: string;
+    };
+
+    if (
+      maybePrismaError.code === "P1017" ||
+      maybePrismaError.code === "P1001"
+    ) {
+      return true;
+    }
+
+    if (
+      maybePrismaError.name === "PrismaClientKnownRequestError" &&
+      maybePrismaError.code === "N/A" &&
+      typeof maybePrismaError.message === "string" &&
+      maybePrismaError.message.includes("Server has closed the connection")
+    ) {
+      return true;
+    }
+
+    return false;
+  }
+
   private async translateTranscriptionToEnglish(
     transcription: string,
     originalLanguage?: string,
@@ -560,7 +644,7 @@ export class AiService {
       "Translate the following user voice transcription into concise English search query text.",
       "Return only the translated English text, with no quotes, markdown, or explanation.",
       originalLanguage
-        ? `Original language: ${originalLanguage}`
+        ? `Original language: ${this.describeLanguageCode(originalLanguage)}`
         : "Source language: unknown local language",
       `Transcription: ${transcription}`,
       "If the input is already English, return it as-is but still normalize it into a clean search phrase.",
@@ -576,6 +660,54 @@ export class AiService {
     }
 
     return normalized;
+  }
+
+  private async resolveSearchQuery(
+    query: string,
+    originalLanguage?: string,
+  ): Promise<string> {
+    const normalizedQuery = query.trim();
+
+    if (!normalizedQuery) {
+      throw new BadRequestException("query is required");
+    }
+
+    if (!this.shouldTranslateQuery(originalLanguage)) {
+      return normalizedQuery;
+    }
+
+    return this.translateTranscriptionToEnglish(
+      normalizedQuery,
+      originalLanguage,
+    );
+  }
+
+  private shouldTranslateQuery(originalLanguage?: string): boolean {
+    if (!originalLanguage) {
+      return false;
+    }
+
+    return originalLanguage !== "en";
+  }
+
+  private describeLanguageCode(languageCode: string): string {
+    switch (languageCode) {
+      case "om":
+        return "Afan Oromo";
+      case "am":
+      case "amh":
+        return "Amharic";
+      case "ti":
+        return "Tigrinya";
+      case "so":
+        return "Somali";
+      case "sid":
+        return "Sidamo";
+      case "en":
+        return "English";
+      default:
+        return languageCode;
+    }
   }
 
   private calculateAveragePrice(

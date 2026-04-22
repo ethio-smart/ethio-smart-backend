@@ -8,6 +8,7 @@ describe("AiController", () => {
   let controller: AiController;
   let aiService: {
     semanticSearchTaskers: jest.Mock;
+    semanticSearchTaskersWithTranslation: jest.Mock;
     matchTaskersFromProfile: jest.Mock;
     backfillTaskerAiArtifacts: jest.Mock;
     searchTaskersFromTranscription: jest.Mock;
@@ -26,6 +27,7 @@ describe("AiController", () => {
           provide: AiService,
           useValue: {
             semanticSearchTaskers: jest.fn(),
+            semanticSearchTaskersWithTranslation: jest.fn(),
             matchTaskersFromProfile: jest.fn(),
             backfillTaskerAiArtifacts: jest.fn(),
             searchTaskersFromTranscription: jest.fn(),
@@ -176,6 +178,55 @@ describe("AiController", () => {
       originalLanguage: OriginalLanguageCode.OM,
     });
     expect(result).toEqual({
+      translatedQuery: "electrician in Jimma",
+      results: [
+        {
+          taskerId: "tasker-1",
+          name: "Tasker One",
+          primarySkill: "Electrical",
+          experienceYears: 5,
+          similarityScore: 0.91,
+          rating: 4.8,
+          totalReviews: 42,
+          completionRate: 95,
+          pricePerHour: 120,
+        },
+      ],
+    });
+  });
+
+  it("searches taskers with translation metadata through the main endpoint", async () => {
+    aiService.semanticSearchTaskersWithTranslation.mockResolvedValue({
+      originalQuery: "mana harka elektirikii Jimmaa keessa",
+      translatedQuery: "electrician in Jimma",
+      results: [
+        {
+          taskerId: "tasker-1",
+          name: "Tasker One",
+          primarySkill: "Electrical",
+          experienceYears: 5,
+          similarityScore: 0.91,
+          rating: 4.8,
+          totalReviews: 42,
+          completionRate: 95,
+          pricePerHour: 120,
+        },
+      ],
+    });
+
+    const result = await controller.semanticSearchTaskers({
+      query: "mana harka elektirikii Jimmaa keessa",
+      originalLanguage: OriginalLanguageCode.OM,
+    });
+
+    expect(aiService.semanticSearchTaskersWithTranslation).toHaveBeenCalledWith(
+      {
+        query: "mana harka elektirikii Jimmaa keessa",
+        originalLanguage: OriginalLanguageCode.OM,
+      },
+    );
+    expect(result).toEqual({
+      originalQuery: "mana harka elektirikii Jimmaa keessa",
       translatedQuery: "electrician in Jimma",
       results: [
         {

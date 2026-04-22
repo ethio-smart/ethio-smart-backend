@@ -9,6 +9,7 @@ import {
 
 export enum OriginalLanguageCode {
   AM = "am",
+  AMH = "amh",
   OM = "om",
   TI = "ti",
   SO = "so",

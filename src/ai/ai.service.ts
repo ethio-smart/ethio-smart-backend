@@ -1002,7 +1002,8 @@ export class AiService {
     return {
       name: displayName,
       skills: uniqueSkills,
-      experience: `${dto.completionRate ?? 0}% completion rate`,
+      experience: [],
+      certifications: [],
       bio: dto.bio,
       location: dto.location,
       languages: dto.languages,

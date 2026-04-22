@@ -11,7 +11,8 @@ import { IAiProvider } from "../interfaces/ai.interface";
 type ResumeProfile = {
   name: string;
   skills: string[];
-  experience: string;
+  experience: ExperienceEntry[];
+  certifications: string[];
   bio?: string;
   location?: string;
   languages?: string[];
@@ -25,13 +26,29 @@ type ResumeProfile = {
   education?: string;
 };
 
+type TopReviewedExperience = {
+  serviceTitle: string;
+  location: string;
+  completionDate: Date;
+  description: string;
+  rating: number;
+  hasReview: boolean;
+};
+
+export type ExperienceEntry = {
+  title: string;
+  location: string;
+  date: string;
+  description: string;
+};
+
 export type ResumeJson = {
   Name: string;
   Location: string;
   Summary: string;
-  Experience: string;
+  Experience: ExperienceEntry[];
+  Certifications: string[];
   Services: string[];
-  "Works Delivered": string[];
   Languages: string[];
   Rating: string;
   "Users Served": number;
@@ -67,6 +84,7 @@ export class ResumeService {
             bio: true,
             location: true,
             languages: true,
+            certifications: true,
             rating: true,
             totalReviews: true,
             availability: true,
@@ -108,7 +126,15 @@ export class ResumeService {
       },
     });
 
-    const profile = this.buildProfileFromUser(user, uniqueServedUsers.length);
+    const topReviewedExperiences = await this.getTopReviewedExperiences(
+      user.tasker.id,
+    );
+
+    const profile = this.buildProfileFromUser(
+      user,
+      uniqueServedUsers.length,
+      topReviewedExperiences,
+    );
     return this.generateResume(profile);
   }
 
@@ -161,9 +187,14 @@ export class ResumeService {
       },
     });
 
+    const topReviewedExperiences = await this.getTopReviewedExperiences(
+      tasker.id,
+    );
+
     const profile = this.buildProfileFromTasker(
       tasker,
       uniqueServedUsers.length,
+      topReviewedExperiences,
     );
     return this.generateResume(profile);
   }
@@ -173,6 +204,7 @@ export class ResumeService {
       name: profile.name,
       skills: profile.skills,
       experience: profile.experience,
+      certifications: profile.certifications ?? [],
       bio: profile.bio ?? null,
       location: profile.location ?? null,
       languages: profile.languages ?? [],
@@ -189,15 +221,18 @@ export class ResumeService {
     return [
       "Generate a professional tasker resume as JSON.",
       "Return only valid JSON, with no markdown, no prose, and no code fences.",
-      "Write Summary as a detailed professional overview in 2-4 sentences (minimum 35 words).",
+      "Write Summary as a detailed professional overview in 2-4 sentences (minimum 35 words). Do not list service categories verbatim.",
+      "Write Experience as an array of up to 5 objects sorted by recency and review quality, each with title, location, date (YYYY-MM), and description.",
+      "If there are no completed works, set Experience to an empty array [].",
+      "Certifications must be an array of certification or training names; use an empty array if none are available.",
       "Use exactly this schema and keys:",
       "{",
       '  "Name": "string",',
       '  "Location": "string",',
       '  "Summary": "string",',
-      '  "Experience": "string",',
+      '  "Experience": [{"title":"string","location":"string","date":"string","description":"string"}],',
+      '  "Certifications": ["string"],',
       '  "Services": ["string"],',
-      '  "Works Delivered": ["string"],',
       '  "Languages": ["string"],',
       '  "Rating": "string",',
       '  "Users Served": number,',
@@ -206,7 +241,8 @@ export class ResumeService {
       "}",
       "Rules:",
       "- Keep facts aligned with the input profile.",
-      "- Summary must be specific to services, experience, quality/reliability, and communication/language strengths when available.",
+      "- Summary must be specific to completed work, quality/reliability, and communication/language strengths when available.",
+      "- Experience entries must use concise completed-work details and max two-line descriptions.",
       "- If data is missing, use sensible defaults (for example N/A).",
       "- Do not add extra keys.",
       "Profile data:",
@@ -291,18 +327,15 @@ export class ResumeService {
       Summary: this.ensureDetailedSummary(
         aiSummary,
         profile,
-        fallbackServices,
+        fallbackWorks,
         fallbackLanguages,
       ),
-      Experience: this.toStringValue(
-        value["Experience"],
-        profile.experience || "Less than 1 year",
+      Experience: profile.experience,
+      Certifications: this.toStringArray(
+        value["Certifications"],
+        this.toStringArray(profile.certifications),
       ),
       Services: this.toStringArray(value["Services"], fallbackServices),
-      "Works Delivered": this.toStringArray(
-        value["Works Delivered"],
-        fallbackWorks,
-      ),
       Languages: this.toStringArray(value["Languages"], fallbackLanguages),
       Rating: this.toStringValue(value["Rating"], ratingFallback),
       "Users Served": this.toNumberValue(
@@ -369,7 +402,7 @@ export class ResumeService {
   private ensureDetailedSummary(
     candidateSummary: string,
     profile: ResumeProfile,
-    services: string[],
+    workHighlights: string[],
     languages: string[],
   ): string {
     const normalized = candidateSummary.trim();
@@ -378,7 +411,7 @@ export class ResumeService {
       return normalized;
     }
 
-    return this.buildDetailedSummary(profile, services, languages);
+    return this.buildDetailedSummary(profile, workHighlights, languages);
   }
 
   private isDetailedEnoughSummary(summary: string): boolean {
@@ -397,23 +430,23 @@ export class ResumeService {
 
   private buildDetailedSummary(
     profile: ResumeProfile,
-    services: string[],
+    workHighlights: string[],
     languages: string[],
   ): string {
     const roleFocus =
-      services.slice(0, 3).join(", ") || "home service delivery";
+      workHighlights.slice(0, 3).join(", ") || "practical service delivery";
     const locationText = profile.location?.trim()
       ? ` based in ${profile.location.trim()}`
       : "";
 
     const opening = profile.bio?.trim()
       ? profile.bio.trim()
-      : `${profile.name || "This professional"} is a dependable ${profile.experience || "Less than 1 year"} tasker${locationText} focused on ${roleFocus}.`;
+      : `${profile.name || "This professional"} is a dependable tasker${locationText} focused on ${roleFocus}.`;
 
     const serviceLine =
-      services.length > 0
-        ? `Offers services such as ${services.slice(0, 5).join(", ")}, with attention to safe, clean, and timely completion.`
-        : "Delivers practical, client-focused service with strong attention to safety, quality, and timely completion.";
+      workHighlights.length > 0
+        ? `Recent completed work includes ${workHighlights.slice(0, 5).join(", ")}, with attention to safe, clean, and timely completion.`
+        : "Delivers practical, client-focused work with strong attention to safety, quality, and timely completion.";
 
     const communicationLine =
       languages.length > 0
@@ -444,57 +477,52 @@ export class ResumeService {
       .join(" ");
   }
 
-  private buildProfileFromUser(user: any, usersServed: number): ResumeProfile {
+  private buildProfileFromUser(
+    user: any,
+    usersServed: number,
+    topReviewedExperiences: TopReviewedExperience[],
+  ): ResumeProfile {
     const fullName = `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim();
 
     const serviceTitles = (user.tasker?.services ?? [])
       .map((service: any) => service.title)
       .filter(Boolean);
 
-    const serviceCategories = (user.tasker?.services ?? [])
-      .map((service: any) => service.category?.name)
-      .filter(Boolean);
-
     const languages = (user.tasker?.languages ?? []).filter(Boolean);
 
-    const skills = Array.from(
-      new Set([...serviceTitles, ...serviceCategories, ...languages]),
-    );
+    const skills = Array.from(new Set([...serviceTitles, ...languages]));
 
     const projects = (user.tasker?.services ?? [])
       .slice(0, 5)
       .map((service: any) => {
         if (service.description) {
-          return `${service.title}: ${service.description}`;
+          return service.description.trim();
         }
-        return service.title;
+        return service.title?.trim();
       })
       .filter(Boolean);
 
-    const experienceYears = Math.max(
-      0,
-      new Date().getFullYear() -
-        new Date(user.tasker?.createdAt ?? user.createdAt).getFullYear(),
-    );
-    const experience =
-      experienceYears < 1
-        ? "Less than 1 year"
-        : `${experienceYears} ${experienceYears === 1 ? "year" : "years"}`;
+    const experience = this.buildStructuredExperience(topReviewedExperiences);
+    const workHighlights =
+      topReviewedExperiences.length > 0
+        ? topReviewedExperiences.map((item) => item.description)
+        : projects;
 
     return {
       name: fullName || user.email,
       skills,
       experience,
+      certifications: this.toStringArray(user.tasker?.certifications),
       bio: user.tasker?.bio ?? undefined,
       location: user.tasker?.location ?? undefined,
       languages,
-      services: Array.from(new Set([...serviceTitles, ...serviceCategories])),
-      workDelivered: projects,
+      services: Array.from(new Set(serviceTitles)),
+      workDelivered: workHighlights,
       rating: user.tasker?.rating,
       totalReviews: user.tasker?.totalReviews,
       usersServed,
       availability: user.tasker?.availability,
-      projects,
+      projects: workHighlights,
       education: "N/A",
     };
   }
@@ -502,6 +530,7 @@ export class ResumeService {
   private buildProfileFromTasker(
     tasker: any,
     usersServed: number,
+    topReviewedExperiences: TopReviewedExperience[],
   ): ResumeProfile {
     const fullName =
       `${tasker.user?.firstName ?? ""} ${tasker.user?.lastName ?? ""}`.trim();
@@ -510,51 +539,182 @@ export class ResumeService {
       .map((service: any) => service.title)
       .filter(Boolean);
 
-    const serviceCategories = (tasker.services ?? [])
-      .map((service: any) => service.category?.name)
-      .filter(Boolean);
-
     const languages = (tasker.languages ?? []).filter(Boolean);
 
-    const skills = Array.from(
-      new Set([...serviceTitles, ...serviceCategories, ...languages]),
-    );
+    const skills = Array.from(new Set([...serviceTitles, ...languages]));
 
     const projects = (tasker.services ?? [])
       .slice(0, 5)
       .map((service: any) => {
         if (service.description) {
-          return `${service.title}: ${service.description}`;
+          return service.description.trim();
         }
-        return service.title;
+        return service.title?.trim();
       })
       .filter(Boolean);
 
-    const experienceYears = Math.max(
-      0,
-      new Date().getFullYear() -
-        new Date(tasker.createdAt ?? tasker.user?.createdAt).getFullYear(),
-    );
-    const experience =
-      experienceYears < 1
-        ? "Less than 1 year"
-        : `${experienceYears} ${experienceYears === 1 ? "year" : "years"}`;
+    const experience = this.buildStructuredExperience(topReviewedExperiences);
+    const workHighlights =
+      topReviewedExperiences.length > 0
+        ? topReviewedExperiences.map((item) => item.description)
+        : projects;
 
     return {
       name: fullName || tasker.user?.email || "Tasker",
       skills,
       experience,
+      certifications: this.toStringArray(tasker.certifications),
       bio: tasker.bio ?? undefined,
       location: tasker.location ?? undefined,
       languages,
-      services: Array.from(new Set([...serviceTitles, ...serviceCategories])),
-      workDelivered: projects,
+      services: Array.from(new Set(serviceTitles)),
+      workDelivered: workHighlights,
       rating: tasker.rating,
       totalReviews: tasker.totalReviews,
       usersServed,
       availability: tasker.availability,
-      projects,
+      projects: workHighlights,
       education: "N/A",
     };
+  }
+
+  private async getTopReviewedExperiences(
+    taskerId: string,
+  ): Promise<TopReviewedExperience[]> {
+    const completedBookings = await this.prisma.booking.findMany({
+      where: {
+        taskerId,
+        status: "COMPLETED",
+      },
+      select: {
+        updatedAt: true,
+        TaskCompletion: {
+          where: {
+            status: "ACCEPTED",
+          },
+          select: {
+            createdAt: true,
+          },
+          orderBy: {
+            createdAt: "desc",
+          },
+          take: 1,
+        },
+        serviceRequest: {
+          select: {
+            tittle: true,
+            description: true,
+            location: true,
+            category: {
+              select: {
+                name: true,
+              },
+            },
+          },
+        },
+        review: {
+          select: {
+            rating: true,
+            comment: true,
+            createdAt: true,
+          },
+        },
+      },
+      take: 60,
+    });
+
+    return completedBookings
+      .map((booking) => {
+        const serviceTitle =
+          booking.serviceRequest?.tittle?.trim() ||
+          booking.serviceRequest?.category?.name?.trim() ||
+          "Service Task";
+
+        const location = booking.serviceRequest?.location?.trim() || "N/A";
+        const completionDate =
+          booking.TaskCompletion?.[0]?.createdAt ??
+          booking.review?.createdAt ??
+          booking.updatedAt ??
+          new Date();
+
+        const description = this.toTwoLineDescription(
+          booking.serviceRequest?.description,
+          booking.review?.comment,
+        );
+
+        return {
+          serviceTitle,
+          location,
+          completionDate,
+          description,
+          rating: Number(booking.review?.rating ?? 0),
+          hasReview: Boolean(booking.review),
+        };
+      })
+      .sort((a, b) => {
+        const dateDelta =
+          b.completionDate.getTime() - a.completionDate.getTime();
+        if (dateDelta !== 0) {
+          return dateDelta;
+        }
+
+        if (b.rating !== a.rating) {
+          return b.rating - a.rating;
+        }
+
+        if (a.hasReview !== b.hasReview) {
+          return Number(b.hasReview) - Number(a.hasReview);
+        }
+
+        return 0;
+      })
+      .slice(0, 5);
+  }
+
+  private buildStructuredExperience(
+    experiences: TopReviewedExperience[],
+  ): ExperienceEntry[] {
+    if (experiences.length === 0) {
+      return [];
+    }
+
+    return experiences
+      .map((experience) => {
+        const completedAt = this.formatCompletionDate(
+          experience.completionDate,
+        );
+
+        return {
+          title: experience.serviceTitle,
+          location: experience.location,
+          date: completedAt,
+          description: experience.description,
+        };
+      })
+      .slice(0, 5);
+  }
+
+  private formatCompletionDate(date: Date): string {
+    const year = date.getFullYear();
+    const month = `${date.getMonth() + 1}`.padStart(2, "0");
+    return `${year}-${month}`;
+  }
+
+  private toTwoLineDescription(
+    serviceDescription?: string | null,
+    reviewComment?: string | null,
+  ): string {
+    const base =
+      serviceDescription?.trim() ||
+      reviewComment?.trim() ||
+      "Completed the requested service with quality and timely delivery.";
+
+    const flattened = base.replace(/\s+/g, " ").trim();
+
+    if (flattened.length <= 180) {
+      return flattened;
+    }
+
+    return `${flattened.slice(0, 177).trimEnd()}...`;
   }
 }

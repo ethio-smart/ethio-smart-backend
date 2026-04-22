@@ -89,9 +89,19 @@ export class AiController {
           Location: "Addis Ababa",
           Summary:
             "Reliable electrician specializing in house wiring and installation work.",
-          Experience: "5 years",
+          Experience: [
+            {
+              title: "Electrical Installation",
+              location: "Arada, Addis Ababa",
+              date: "2026-04",
+              description: "Installed residential wiring and lighting system.",
+            },
+          ],
+          Certifications: [
+            "Level IV Electrical Certification",
+            "Safety and Compliance Training",
+          ],
           Services: ["House wiring", "Electrical installation"],
-          "Works Delivered": ["Residential apartment wiring project"],
           Languages: ["Amharic", "English"],
           Rating: "4.8/5 from 126 reviews",
           "Users Served": 94,
@@ -125,9 +135,19 @@ export class AiController {
           Location: "Addis Ababa",
           Summary:
             "Reliable electrician specializing in house wiring and installation work.",
-          Experience: "5 years",
+          Experience: [
+            {
+              title: "Electrical Installation",
+              location: "Arada, Addis Ababa",
+              date: "2026-04",
+              description: "Installed residential wiring and lighting system.",
+            },
+          ],
+          Certifications: [
+            "Level IV Electrical Certification",
+            "Safety and Compliance Training",
+          ],
           Services: ["House wiring", "Electrical installation"],
-          "Works Delivered": ["Residential apartment wiring project"],
           Languages: ["Amharic", "English"],
           Rating: "4.8/5 from 126 reviews",
           "Users Served": 94,

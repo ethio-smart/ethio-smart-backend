@@ -3,11 +3,11 @@ import {
   ForbiddenException,
   Injectable,
   NotFoundException,
-} from '@nestjs/common';
-import { BookingStatus, TaskCompletionStatus } from '@prisma/client';
-import { PrismaService } from '../../prisma/prisma.service';
-import { CreateTaskCompletionDto } from './dto/create-task-completion.dto';
-
+} from "@nestjs/common";
+import { randomUUID } from "crypto";
+import { BookingStatus, TaskCompletionStatus } from "@prisma/client";
+import { PrismaService } from "../../prisma/prisma.service";
+import { CreateTaskCompletionDto } from "./dto/create-task-completion.dto";
 
 @Injectable()
 export class TaskCompletionsService {
@@ -21,7 +21,7 @@ export class TaskCompletionsService {
         },
       },
       orderBy: {
-        createdAt: 'desc',
+        createdAt: "desc",
       },
       include: {
         booking: {
@@ -45,7 +45,9 @@ export class TaskCompletionsService {
 
   async getTaskCompletionsForTasker(taskerId: string | null) {
     if (!taskerId) {
-      throw new ForbiddenException('You must be a tasker to view task completions');
+      throw new ForbiddenException(
+        "You must be a tasker to view task completions",
+      );
     }
 
     return this.prisma.taskCompletion.findMany({
@@ -53,7 +55,7 @@ export class TaskCompletionsService {
         taskerId,
       },
       orderBy: {
-        createdAt: 'desc',
+        createdAt: "desc",
       },
       include: {
         booking: {
@@ -78,7 +80,7 @@ export class TaskCompletionsService {
 
     if (!tasker) {
       throw new ForbiddenException(
-        'You must be a tasker to submit task completion',
+        "You must be a tasker to submit task completion",
       );
     }
 
@@ -97,12 +99,12 @@ export class TaskCompletionsService {
     });
 
     if (!booking) {
-      throw new NotFoundException('Booking not found');
+      throw new NotFoundException("Booking not found");
     }
 
     if (booking.taskerId !== tasker.id) {
       throw new ForbiddenException(
-        'You can only submit completion for your own bookings',
+        "You can only submit completion for your own bookings",
       );
     }
 
@@ -111,21 +113,22 @@ export class TaskCompletionsService {
       booking.status !== BookingStatus.IN_PROGRESS
     ) {
       throw new BadRequestException(
-        'Only confirmed or in-progress bookings can be completed',
+        "Only confirmed or in-progress bookings can be completed",
       );
     }
 
-    const existingPendingCompletion = await this.prisma.taskCompletion.findFirst({
-      where: {
-        bookingId: booking.id,
-        taskerId: tasker.id,
-        status: TaskCompletionStatus.PENDING,
-      },
-    });
+    const existingPendingCompletion =
+      await this.prisma.taskCompletion.findFirst({
+        where: {
+          bookingId: booking.id,
+          taskerId: tasker.id,
+          status: TaskCompletionStatus.PENDING,
+        },
+      });
 
     if (existingPendingCompletion) {
       throw new BadRequestException(
-        'A pending completion request already exists for this booking',
+        "A pending completion request already exists for this booking",
       );
     }
 
@@ -138,13 +141,14 @@ export class TaskCompletionsService {
       },
     };
 
-
     return this.prisma.taskCompletion.create({
       data: {
+        id: randomUUID(),
         bookingId: booking.id,
         taskerId: tasker.id,
-        completionNote:dto.completionNote,
+        completionNote: dto.completionNote,
         dynamicData: enrichedDynamicData,
+        updatedAt: new Date(),
       },
       include: {
         booking: {
@@ -219,7 +223,7 @@ export class TaskCompletionsService {
       status !== TaskCompletionStatus.DECLINED
     ) {
       throw new BadRequestException(
-        'Only ACCEPTED or DECLINED are allowed for client review',
+        "Only ACCEPTED or DECLINED are allowed for client review",
       );
     }
 
@@ -237,20 +241,19 @@ export class TaskCompletionsService {
         },
       },
     });
-                     
-                                     
+
     if (!completion) {
-      throw new NotFoundException('Task completion not found');
+      throw new NotFoundException("Task completion not found");
     }
 
     if (completion.booking.userId !== userId) {
       throw new ForbiddenException(
-        'Only the request owner can review task completion',
+        "Only the request owner can review task completion",
       );
     }
 
     if (completion.status !== TaskCompletionStatus.PENDING) {
-      throw new BadRequestException('Task completion is already reviewed');
+      throw new BadRequestException("Task completion is already reviewed");
     }
 
     return this.prisma.$transaction(async (tx) => {

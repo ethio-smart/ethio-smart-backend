@@ -14,6 +14,7 @@ export class EmbeddingsService implements OnModuleInit {
   }
 
   async onModuleInit() {
+    // Load once at startup to avoid first-request latency during embedding generation.
     console.log("Loading embedding model...");
     const pipeline = await this.loadPipeline();
     this.extractor = await pipeline(
@@ -40,7 +41,8 @@ export class EmbeddingsService implements OnModuleInit {
 
     let vector = this.extractVector(output);
 
-    // Fallback for transformer outputs that ignore pooling options in some runtimes.
+    // Some runtimes ignore pooling options and return token-level outputs.
+    // Retry with raw output and perform manual mean pooling when needed.
     if (vector.length === 0) {
       const rawOutput = await this.extractor(normalizedText);
       vector = this.extractVector(rawOutput);
@@ -82,6 +84,7 @@ export class EmbeddingsService implements OnModuleInit {
       return output.map((value) => Number(value));
     }
 
+    // @huggingface/transformers may return typed tensor-like objects in Node.
     const tensorLike = output as {
       data?: ArrayLike<number>;
       dims?: number[];
@@ -115,6 +118,7 @@ export class EmbeddingsService implements OnModuleInit {
     }
 
     if (dims.length >= 2) {
+      // For [batch, hidden] or [batch, seq, hidden], take the first hidden-size slice.
       const hidden = dims[dims.length - 1];
       if (!hidden || hidden <= 0 || data.length < hidden) {
         return [];
@@ -162,6 +166,7 @@ export class EmbeddingsService implements OnModuleInit {
       return [];
     }
 
+    // Reshape the first batch from flat tensor data into [seqLen, hidden].
     const matrix: number[][] = [];
     for (let tokenIndex = 0; tokenIndex < seqLen; tokenIndex++) {
       const start = tokenIndex * hidden;

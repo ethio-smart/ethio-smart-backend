@@ -10,19 +10,18 @@ model Refund {
 }
 
 model Dispute {
-  id             String        @id @default(uuid())
-  bookingId      String
-  raisedById     String
-  againstUserId  String
-  reason         String
-  description    String
-  status         DisputeStatus @default(OPEN)
-  resolutionNote String?
-  refundAmount   Float?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-
-  booking   Booking @relation(fields: [bookingId], references: [id])
-  raisedBy  User    @relation("DisputesRaised", fields: [raisedById], references: [id])
-  against   User    @relation("DisputesAgainst", fields: [againstUserId], references: [id])
+  id                               String        @id @default(uuid())
+  reason                           String
+  bookingId                        String
+  createdAt                        DateTime      @default(now())
+  againstUserId                    String
+  description                      String
+  raisedById                       String
+  refundAmount                     Float?
+  resolutionNote                   String?
+  status                           DisputeStatus @default(OPEN)
+  updatedAt                        DateTime
+  User_Dispute_againstUserIdToUser User          @relation("Dispute_againstUserIdToUser", fields: [againstUserId], references: [id])
+  booking                          Booking       @relation(fields: [bookingId], references: [id])
+  User_Dispute_raisedByIdToUser    User          @relation("Dispute_raisedByIdToUser", fields: [raisedById], references: [id])
 }

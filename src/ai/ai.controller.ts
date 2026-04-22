@@ -14,6 +14,7 @@ import { ApiBearerAuth, ApiOkResponse, ApiTags } from "@nestjs/swagger";
 import { AiService } from "./ai.service";
 import { ResumeService } from "./resume/resume.service";
 import { CreateTaskerProfileDto } from "./dto/create-tasker-profile.dto";
+import { SearchTaskersFromTranscriptionDto } from "./dto/search-taskers-from-transcription.dto";
 import { SearchTaskerDto } from "./dto/search-tasker.dto";
 import { UpsertTaskerProfileDto } from "./dto/upsert-tasker-profile.dto";
 import { JwtAuthGuard } from "../auth/jwt-auth.guard";
@@ -32,7 +33,13 @@ export class AiController {
   @Post("search-taskers")
   @HttpCode(200)
   async semanticSearchTaskers(@Body() dto: SearchTaskerDto) {
-    return this.aiService.semanticSearchTaskers(dto);
+    return this.aiService.semanticSearchTaskersWithTranslation(dto);
+  }
+
+  async searchTaskersFromTranscription(
+    @Body() dto: SearchTaskersFromTranscriptionDto,
+  ) {
+    return this.aiService.searchTaskersFromTranscription(dto);
   }
 
   @Post("match-taskers")
@@ -133,5 +140,18 @@ export class AiController {
   async getTaskerResume(@Param("taskerId") taskerId: string) {
     const resume = await this.resumeService.generateResumeForTasker(taskerId);
     return { resume };
+  }
+
+  @Post("taskers/backfill-ai-artifacts")
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth()
+  async backfillTaskerAiArtifacts(
+    @Req() req: { user?: { userId?: string; id?: string } },
+    @Body() dto: { taskerId?: string; userId?: string } = {},
+  ) {
+    return this.aiService.backfillTaskerAiArtifacts({
+      ...dto,
+      userId: dto.userId ?? req.user?.userId ?? req.user?.id,
+    });
   }
 }

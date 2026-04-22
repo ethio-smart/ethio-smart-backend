@@ -23,24 +23,24 @@ model Service {
 }
 
 model ServiceRequest {
-  id           String        @id @default(uuid())
-  tittle String?
-  description  String
-  budget       Float?
-  location     String
-  status       RequestStatus @default(PENDING)
-  userId       String
-  taskerId     String?
-  categoryId   String
-  createdAt    DateTime      @default(now())
-  updatedAt    DateTime      @updatedAt
-  preferedDate DateTime?
-  dynamicData  Json?
-  booking      Booking?
-  category     Category      @relation(fields: [categoryId], references: [id])
-  tasker       Tasker?       @relation(fields: [taskerId], references: [id])
-  user         User          @relation(fields: [userId], references: [id])
-  invitations  TaskerRequestInvitation[]
+  id                      String                    @id @default(uuid())
+  description             String
+  budget                  Float?
+  location                String
+  status                  RequestStatus             @default(PENDING)
+  userId                  String
+  taskerId                String?
+  categoryId              String
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime                  @updatedAt
+  preferedDate            DateTime?
+  dynamicData             Json?
+  tittle                  String?
+  booking                 Booking?
+  category                Category                  @relation(fields: [categoryId], references: [id])
+  tasker                  Tasker?                   @relation(fields: [taskerId], references: [id])
+  user                    User                      @relation(fields: [userId], references: [id])
+  TaskerRequestInvitation TaskerRequestInvitation[]
 }
 
 model TaskerRequestInvitation {

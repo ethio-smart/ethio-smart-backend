@@ -1,26 +1,26 @@
 model User {
-  id               String           @id @default(uuid())
-  firstName        String
-  lastName         String
-  email            String           @unique
-  phone            String?          @unique
-  password         String
-  role             Role             @default(USER)
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
-  isVerified       Boolean          @default(false)
-  imageurl         String?
-  bookings         Booking[]
-  deviceTokens     DeviceToken[]
-  notifications    Notification[]
-  refreshTokens    RefreshToken[]
-  reportsSubmitted Report[]
-  reviewsGiven     Review[]
-  schedules        Schedule[]
-  serviceRequests  ServiceRequest[]
-  tasker           Tasker?
-  disputesRaised   Dispute[]        @relation("DisputesRaised")
-  disputesAgainst  Dispute[]        @relation("DisputesAgainst")
+  id                                  String           @id @default(uuid())
+  firstName                           String
+  lastName                            String
+  email                               String           @unique
+  phone                               String?          @unique
+  password                            String
+  role                                Role             @default(USER)
+  createdAt                           DateTime         @default(now())
+  updatedAt                           DateTime         @updatedAt
+  isVerified                          Boolean          @default(false)
+  imageurl                            String?
+  bookings                            Booking[]
+  deviceTokens                        DeviceToken[]
+  Dispute_Dispute_againstUserIdToUser Dispute[]        @relation("Dispute_againstUserIdToUser")
+  Dispute_Dispute_raisedByIdToUser    Dispute[]        @relation("Dispute_raisedByIdToUser")
+  notifications                       Notification[]
+  refreshTokens                       RefreshToken[]
+  reportsSubmitted                    Report[]
+  reviewsGiven                        Review[]
+  schedules                           Schedule[]
+  serviceRequests                     ServiceRequest[]
+  tasker                              Tasker?
 }
 
 model RefreshToken {

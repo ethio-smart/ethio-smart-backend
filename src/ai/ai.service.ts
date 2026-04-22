@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Inject,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -10,8 +11,10 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { EmbeddingsService } from "./embeddings/embeddings.service";
 import { ResumeService } from "./resume/resume.service";
 import { CreateTaskerProfileDto } from "./dto/create-tasker-profile.dto";
+import { SearchTaskersFromTranscriptionDto } from "./dto/search-taskers-from-transcription.dto";
+import { IAiProvider } from "./interfaces/ai.interface";
 import { SearchTaskerDto } from "./dto/search-tasker.dto";
-import { MatchedTaskerDto } from "./dto/match-tasker.dto";
+import { MatchConfidence, MatchedTaskerDto } from "./dto/match-tasker.dto";
 import { UpsertTaskerProfileDto } from "./dto/upsert-tasker-profile.dto";
 
 type SemanticTaskerRow = {
@@ -26,11 +29,30 @@ type SemanticTaskerRow = {
   pricePerHour: number | null;
 };
 
+type TaskerExplanation = {
+  matchConfidence: MatchConfidence;
+  recommendationReasons: string[];
+  trustWarnings: string[];
+};
+
 export type UpsertTaskerProfileResult = {
   taskerId: string;
   userId: string;
   embeddingDimensions: number;
   aiResume: string | null;
+};
+
+export type BackfillTaskerAiArtifactsResult = UpsertTaskerProfileResult;
+
+export type SearchTaskersFromTranscriptionResult = {
+  translatedQuery: string;
+  results: MatchedTaskerDto[];
+};
+
+export type SemanticSearchTaskersResult = {
+  originalQuery: string;
+  translatedQuery: string;
+  results: MatchedTaskerDto[];
 };
 
 type UpsertTaskerProfileOptions = {
@@ -42,11 +64,13 @@ type UpsertTaskerProfileOptions = {
 export class AiService {
   private readonly logger = new Logger(AiService.name);
   private readonly upsertTxMaxAttempts = 2;
+  private readonly searchQueryMaxAttempts = 2;
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly embeddingsService: EmbeddingsService,
     private readonly resumeService: ResumeService,
+    @Inject("AI_SERVICE") private readonly aiProvider: IAiProvider,
   ) {}
 
   async upsertTaskerProfile(
@@ -58,20 +82,11 @@ export class AiService {
       throw new BadRequestException("A valid userId is required");
     }
 
-    const profileText = this.buildSemanticProfileText({
-      name: dto.name,
-      bio: dto.bio,
-      languages: dto.languages,
-      services: dto.services,
-      rating: dto.rating,
-      totalReviews: dto.totalReviews,
-      completionRate: dto.completionRate,
-    });
-
     try {
       const existingTasker = await this.prisma.tasker.findUnique({
         where: { userId },
         select: {
+          id: true,
           isVerified: true,
         },
       });
@@ -80,12 +95,28 @@ export class AiService {
         options.generateAiArtifacts !== false &&
         existingTasker?.isVerified === true;
 
+      const reviewComments =
+        shouldGenerateAiArtifacts && existingTasker?.id
+          ? await this.loadRecentReviewComments(existingTasker.id)
+          : [];
+
       let embedding: number[] | undefined;
       let aiResume: string | undefined;
 
       if (shouldGenerateAiArtifacts) {
+        const enrichedProfileText = this.buildSemanticProfileText({
+          name: dto.name,
+          bio: dto.bio,
+          languages: dto.languages,
+          services: dto.services,
+          rating: dto.rating,
+          totalReviews: dto.totalReviews,
+          completionRate: dto.completionRate,
+          reviewComments,
+        });
+
         embedding = this.assertValidEmbedding(
-          await this.embeddingsService.generateEmbedding(profileText),
+          await this.embeddingsService.generateEmbedding(enrichedProfileText),
           "Tasker profile embedding",
           true,
         );
@@ -179,6 +210,119 @@ export class AiService {
     );
   }
 
+  async backfillTaskerAiArtifacts(params: {
+    taskerId?: string;
+    userId?: string;
+  }): Promise<BackfillTaskerAiArtifactsResult> {
+    params ??= {};
+    const resolvedTasker = await this.resolveTaskerForAiBackfill(params);
+
+    const reviewComments = await this.loadRecentReviewComments(
+      resolvedTasker.id,
+    );
+
+    const serviceTitles = resolvedTasker.services
+      .map((service) => service.title)
+      .filter((value): value is string => Boolean(value));
+    const categoryNames = resolvedTasker.services
+      .map((service) => service.category?.name)
+      .filter((value): value is string => Boolean(value));
+
+    const completedBookings = await this.prisma.booking.count({
+      where: {
+        taskerId: resolvedTasker.id,
+        status: "COMPLETED",
+      },
+    });
+
+    const totalBookings = await this.prisma.booking.count({
+      where: {
+        taskerId: resolvedTasker.id,
+      },
+    });
+
+    const completionRate =
+      totalBookings > 0 ? (completedBookings / totalBookings) * 100 : 0;
+
+    const name =
+      `${resolvedTasker.user.firstName ?? ""} ${resolvedTasker.user.lastName ?? ""}`
+        .replace(/\s+/g, " ")
+        .trim();
+
+    const profileText = this.buildSemanticProfileText({
+      name: name || resolvedTasker.user.email,
+      bio: resolvedTasker.bio ?? undefined,
+      languages: resolvedTasker.languages ?? [],
+      services: Array.from(new Set([...serviceTitles, ...categoryNames])),
+      rating: resolvedTasker.rating,
+      totalReviews: resolvedTasker.totalReviews,
+      completionRate,
+      reviewComments,
+    });
+
+    const embedding = this.assertValidEmbedding(
+      await this.embeddingsService.generateEmbedding(profileText),
+      "Tasker profile embedding",
+      true,
+    );
+
+    const resumePayload = await this.resumeService.generateResumeForTasker(
+      resolvedTasker.id,
+    );
+
+    return this.prisma.$transaction(async (tx) => {
+      const tasker = await tx.tasker.update({
+        where: { id: resolvedTasker.id },
+        data: {
+          aiResume: JSON.stringify(resumePayload),
+        },
+        select: {
+          id: true,
+          userId: true,
+          aiResume: true,
+        },
+      });
+
+      const vectorLiteral = this.toPgVectorLiteral(embedding);
+      await tx.$executeRaw(
+        Prisma.sql`UPDATE "Tasker" SET "embedding" = ${vectorLiteral}::vector WHERE "id" = ${tasker.id}`,
+      );
+
+      return {
+        taskerId: tasker.id,
+        userId: tasker.userId,
+        embeddingDimensions: embedding.length,
+        aiResume: tasker.aiResume,
+      };
+    });
+  }
+
+  async searchTaskersFromTranscription(
+    dto: SearchTaskersFromTranscriptionDto,
+  ): Promise<SearchTaskersFromTranscriptionResult> {
+    const translatedQuery = await this.resolveSearchQuery(
+      dto.transcription,
+      dto.originalLanguage,
+    );
+
+    const results = await this.semanticSearchTaskers({
+      query: translatedQuery,
+      location: dto.location,
+      limit: dto.limit,
+      availability: dto.availability,
+      verifiedOnly: dto.verifiedOnly,
+      minRating: dto.minRating,
+      minCompletionRate: dto.minCompletionRate,
+      minPricePerHour: dto.minPricePerHour,
+      maxPricePerHour: dto.maxPricePerHour,
+    });
+
+    return {
+      translatedQuery,
+      results,
+    };
+  }
+
   async semanticSearchTaskers(
     dto: SearchTaskerDto,
   ): Promise<MatchedTaskerDto[]> {
@@ -193,17 +337,22 @@ export class AiService {
       }
     }
 
+    const query = await this.resolveSearchQuery(
+      dto.query,
+      dto.originalLanguage,
+    );
     const limit = dto.limit ?? 10;
     const explicitLocation = this.normalizeLocation(dto.location);
-    const inferredLocation = this.extractLocationFromQuery(dto.query);
+    const inferredLocation = this.extractLocationFromQuery(query);
     const locationFilter = explicitLocation ?? inferredLocation;
 
     const queryEmbedding = this.assertValidEmbedding(
-      await this.embeddingsService.generateEmbedding(dto.query),
+      await this.embeddingsService.generateEmbedding(query),
       "Search query embedding",
     );
 
     return this.searchTaskersByEmbedding(queryEmbedding, {
+      query,
       limit,
       location: locationFilter,
       availability: dto.availability,
@@ -213,6 +362,28 @@ export class AiService {
       minPricePerHour: dto.minPricePerHour,
       maxPricePerHour: dto.maxPricePerHour,
     });
+  }
+
+  async semanticSearchTaskersWithTranslation(
+    dto: SearchTaskerDto,
+  ): Promise<SemanticSearchTaskersResult> {
+    const originalQuery = dto.query.trim();
+    const translatedQuery = await this.resolveSearchQuery(
+      dto.query,
+      dto.originalLanguage,
+    );
+
+    const results = await this.semanticSearchTaskers({
+      ...dto,
+      query: translatedQuery,
+      originalLanguage: undefined,
+    });
+
+    return {
+      originalQuery,
+      translatedQuery,
+      results,
+    };
   }
 
   async matchTaskersFromProfile(
@@ -236,6 +407,7 @@ export class AiService {
     );
 
     return this.searchTaskersByEmbedding(profileEmbedding, {
+      query: profileText,
       limit,
       location: profile.location,
     });
@@ -249,6 +421,7 @@ export class AiService {
     rating?: number;
     totalReviews?: number;
     completionRate?: number;
+    reviewComments?: string[];
   }): string {
     return [
       profile.name,
@@ -258,6 +431,9 @@ export class AiService {
       `rating ${profile.rating ?? 0}`,
       `total reviews ${profile.totalReviews ?? 0}`,
       `completion rate ${profile.completionRate ?? 0}`,
+      profile.reviewComments?.length
+        ? `recent customer feedback ${profile.reviewComments.join(" ")}`
+        : "",
     ]
       .join(" ")
       .trim();
@@ -266,6 +442,7 @@ export class AiService {
   private async searchTaskersByEmbedding(
     queryEmbedding: number[],
     filters: {
+      query?: string;
       limit: number;
       location?: string;
       availability?: boolean;
@@ -324,13 +501,11 @@ export class AiService {
 
     const whereClause = Prisma.join(conditions, " AND ");
 
-    try {
-      const rows = await this.prisma.$queryRaw<SemanticTaskerRow[]>(
-        Prisma.sql`
+    const searchQuerySql = Prisma.sql`
           SELECT
             t."id" AS "taskerId",
             TRIM(CONCAT(u."firstName", ' ', u."lastName")) AS "name",
-            COALESCE(primary_service."categoryName", primary_service."title", 'General') AS "primarySkill",
+            COALESCE(primary_service."title", primary_service."categoryName", 'General') AS "primarySkill",
             GREATEST(EXTRACT(YEAR FROM AGE(NOW(), t."createdAt"))::int, 0) AS "experienceYears",
             (1 - (t."embedding" <=> ${vectorLiteral}::vector))::float AS "similarityScore",
             COALESCE(t."rating", 0)::float AS "rating",
@@ -368,10 +543,13 @@ export class AiService {
           WHERE ${whereClause}
           ORDER BY t."embedding" <=> ${vectorLiteral}::vector ASC
           LIMIT ${limit}
-        `,
-      );
+        `;
 
-      return rows.map((row) => ({
+    try {
+      const rows =
+        await this.executeSemanticSearchWithReconnectRetry(searchQuerySql);
+
+      const normalizedRows = rows.map((row) => ({
         taskerId: row.taskerId,
         name: row.name,
         primarySkill: row.primarySkill,
@@ -383,6 +561,17 @@ export class AiService {
         pricePerHour:
           row.pricePerHour === null ? null : Number(row.pricePerHour),
       }));
+
+      const averagePrice = this.calculateAveragePrice(normalizedRows);
+
+      return normalizedRows.map((tasker) => ({
+        ...tasker,
+        ...this.generateTaskerExplanation(
+          filters.query ?? "",
+          tasker,
+          averagePrice,
+        ),
+      }));
     } catch (error) {
       this.logger.error(
         "Semantic tasker search failed",
@@ -390,6 +579,261 @@ export class AiService {
       );
       throw new InternalServerErrorException("Failed to search taskers");
     }
+  }
+
+  private async executeSemanticSearchWithReconnectRetry(
+    query: Prisma.Sql,
+  ): Promise<SemanticTaskerRow[]> {
+    for (let attempt = 1; attempt <= this.searchQueryMaxAttempts; attempt++) {
+      try {
+        return await this.prisma.$queryRaw<SemanticTaskerRow[]>(query);
+      } catch (error) {
+        const canRetry = this.isRetryablePrismaConnectionError(error);
+        const hasNextAttempt = attempt < this.searchQueryMaxAttempts;
+
+        if (!canRetry || !hasNextAttempt) {
+          throw error;
+        }
+
+        this.logger.warn(
+          "Semantic search query lost DB connection, retrying after reconnect",
+        );
+
+        await this.prisma.$disconnect();
+        await this.prisma.$connect();
+      }
+    }
+
+    return [];
+  }
+
+  private isRetryablePrismaConnectionError(error: unknown): boolean {
+    if (!error || typeof error !== "object") {
+      return false;
+    }
+
+    const maybePrismaError = error as {
+      code?: string;
+      message?: string;
+      name?: string;
+    };
+
+    if (
+      maybePrismaError.code === "P1017" ||
+      maybePrismaError.code === "P1001"
+    ) {
+      return true;
+    }
+
+    if (
+      maybePrismaError.name === "PrismaClientKnownRequestError" &&
+      maybePrismaError.code === "N/A" &&
+      typeof maybePrismaError.message === "string" &&
+      maybePrismaError.message.includes("Server has closed the connection")
+    ) {
+      return true;
+    }
+
+    return false;
+  }
+
+  private async translateTranscriptionToEnglish(
+    transcription: string,
+    originalLanguage?: string,
+  ): Promise<string> {
+    const prompt = [
+      "Translate the following user voice transcription into concise English search query text.",
+      "Return only the translated English text, with no quotes, markdown, or explanation.",
+      originalLanguage
+        ? `Original language: ${this.describeLanguageCode(originalLanguage)}`
+        : "Source language: unknown local language",
+      `Transcription: ${transcription}`,
+      "If the input is already English, return it as-is but still normalize it into a clean search phrase.",
+    ].join("\n");
+
+    const translated = await this.aiProvider.chat(prompt);
+    const normalized = translated.trim().replace(/\s+/g, " ");
+
+    if (!normalized) {
+      throw new InternalServerErrorException(
+        "Failed to translate transcription into English",
+      );
+    }
+
+    return normalized;
+  }
+
+  private async resolveSearchQuery(
+    query: string,
+    originalLanguage?: string,
+  ): Promise<string> {
+    const normalizedQuery = query.trim();
+
+    if (!normalizedQuery) {
+      throw new BadRequestException("query is required");
+    }
+
+    if (!this.shouldTranslateQuery(originalLanguage)) {
+      return normalizedQuery;
+    }
+
+    return this.translateTranscriptionToEnglish(
+      normalizedQuery,
+      originalLanguage,
+    );
+  }
+
+  private shouldTranslateQuery(originalLanguage?: string): boolean {
+    if (!originalLanguage) {
+      return false;
+    }
+
+    return originalLanguage !== "en";
+  }
+
+  private describeLanguageCode(languageCode: string): string {
+    switch (languageCode) {
+      case "om":
+        return "Afan Oromo";
+      case "am":
+      case "amh":
+        return "Amharic";
+      case "ti":
+        return "Tigrinya";
+      case "so":
+        return "Somali";
+      case "sid":
+        return "Sidamo";
+      case "en":
+        return "English";
+      default:
+        return languageCode;
+    }
+  }
+
+  private calculateAveragePrice(
+    taskers: Array<{ pricePerHour: number | null }>,
+  ): number {
+    const prices = taskers
+      .map((tasker) => tasker.pricePerHour)
+      .filter(
+        (price): price is number => price !== null && Number.isFinite(price),
+      );
+
+    if (prices.length === 0) {
+      return 0;
+    }
+
+    const total = prices.reduce((sum, price) => sum + price, 0);
+    return total / prices.length;
+  }
+
+  private generateTaskerExplanation(
+    query: string,
+    tasker: {
+      primarySkill: string;
+      similarityScore: number;
+      rating: number;
+      totalReviews: number;
+      completionRate: number;
+      pricePerHour: number | null;
+      experienceYears: number;
+    },
+    averagePrice: number,
+  ): TaskerExplanation {
+    const normalizedQuery = query.toLowerCase();
+    const normalizedSkill = tasker.primarySkill.toLowerCase();
+    const completionRateRatio = this.toCompletionRateRatio(
+      tasker.completionRate,
+    );
+
+    const matchConfidence: MatchConfidence =
+      tasker.similarityScore >= 0.75
+        ? "High"
+        : tasker.similarityScore >= 0.45
+          ? "Medium"
+          : "Low";
+
+    const reasons: string[] = [];
+
+    if (
+      normalizedQuery &&
+      normalizedSkill &&
+      normalizedQuery.includes(normalizedSkill)
+    ) {
+      reasons.push(`Matches your request for ${tasker.primarySkill}`);
+    }
+
+    if (tasker.similarityScore >= 0.75) {
+      reasons.push("Strong semantic match for your request");
+    } else if (tasker.similarityScore >= 0.45) {
+      reasons.push("Relevant match for your request");
+    }
+
+    if (tasker.rating >= 4.5) {
+      reasons.push("Highly rated professional");
+    }
+
+    if (tasker.totalReviews >= 20) {
+      reasons.push("Trusted by many customers");
+    }
+
+    if (completionRateRatio >= 0.9) {
+      reasons.push("Strong completion history");
+    } else if (completionRateRatio >= 0.7) {
+      reasons.push("Reliable job completion history");
+    }
+
+    if (
+      tasker.pricePerHour !== null &&
+      averagePrice > 0 &&
+      tasker.pricePerHour < averagePrice
+    ) {
+      reasons.push("Affordable hourly pricing");
+    }
+
+    if (tasker.experienceYears >= 5) {
+      reasons.push("Experienced worker");
+    }
+
+    const recommendationReasons = reasons.slice(0, 5);
+
+    const warnings: string[] = [];
+
+    if (tasker.rating === 0) {
+      warnings.push("No customer reviews yet");
+    }
+
+    if (tasker.totalReviews === 0) {
+      warnings.push("New profile with limited feedback");
+    }
+
+    if (tasker.completionRate === 0) {
+      warnings.push("No completed jobs recorded yet");
+    }
+
+    if (tasker.similarityScore < 0.35) {
+      warnings.push("Weak match compared with other results");
+    }
+
+    return {
+      matchConfidence,
+      recommendationReasons,
+      trustWarnings: warnings.slice(0, 3),
+    };
+  }
+
+  private toCompletionRateRatio(completionRate: number): number {
+    if (!Number.isFinite(completionRate)) {
+      return 0;
+    }
+
+    // Accept both ratio format (0-1) and percentage format (0-100).
+    if (completionRate > 1) {
+      return completionRate / 100;
+    }
+
+    return completionRate;
   }
 
   private toPgVectorLiteral(values: number[]): string {
@@ -559,11 +1003,76 @@ export class AiService {
       name: displayName,
       skills: uniqueSkills,
       experience: `${dto.completionRate ?? 0}% completion rate`,
+      bio: dto.bio,
+      location: dto.location,
+      languages: dto.languages,
+      services: dto.services,
+      rating: dto.rating,
+      totalReviews: dto.totalReviews,
       projects: dto.services
         .slice(0, 5)
         .map((service) => `${service} projects`),
       education: "N/A",
     };
+  }
+
+  private async resolveTaskerForAiBackfill(params: {
+    taskerId?: string;
+    userId?: string;
+  }) {
+    params ??= {};
+
+    if (!params.taskerId?.trim() && !params.userId?.trim()) {
+      throw new BadRequestException("taskerId or userId is required");
+    }
+
+    const tasker = await this.prisma.tasker.findFirst({
+      where: params.taskerId?.trim()
+        ? { id: params.taskerId.trim() }
+        : { userId: params.userId?.trim() },
+      include: {
+        user: true,
+        services: {
+          include: { category: true },
+          where: { isActive: true },
+          orderBy: { createdAt: "desc" },
+        },
+      },
+    });
+
+    if (!tasker) {
+      throw new NotFoundException("Tasker not found");
+    }
+
+    if (params.userId?.trim() && tasker.userId !== params.userId.trim()) {
+      throw new BadRequestException(
+        "The provided userId does not belong to the provided taskerId",
+      );
+    }
+
+    return tasker;
+  }
+
+  private async loadRecentReviewComments(taskerId: string): Promise<string[]> {
+    const reviews = await this.prisma.review.findMany({
+      where: {
+        taskerId,
+        comment: {
+          not: null,
+        },
+      },
+      orderBy: {
+        createdAt: "desc",
+      },
+      take: 5,
+      select: {
+        comment: true,
+      },
+    });
+
+    return reviews
+      .map((review) => review.comment?.trim())
+      .filter((comment): comment is string => Boolean(comment));
   }
 
   private normalizeLocation(location?: string): string | undefined {

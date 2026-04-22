@@ -3,12 +3,16 @@ import { AiService } from "./ai.service";
 import { PrismaService } from "../../prisma/prisma.service";
 import { EmbeddingsService } from "./embeddings/embeddings.service";
 import { ResumeService } from "./resume/resume.service";
+import { IAiProvider } from "./interfaces/ai.interface";
+import { OriginalLanguageCode } from "./dto/search-taskers-from-transcription.dto";
 
 describe("AiService", () => {
   let service: AiService;
   let prismaService: {
     $transaction: jest.Mock;
     $queryRaw: jest.Mock;
+    $disconnect: jest.Mock;
+    $connect: jest.Mock;
     tasker: {
       findMany: jest.Mock;
     };
@@ -20,6 +24,7 @@ describe("AiService", () => {
   let embeddingsService: {
     generateEmbedding: jest.Mock;
   };
+  let aiProvider: IAiProvider & { chat: jest.Mock };
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -30,6 +35,8 @@ describe("AiService", () => {
           useValue: {
             $transaction: jest.fn(),
             $queryRaw: jest.fn(),
+            $disconnect: jest.fn(),
+            $connect: jest.fn(),
             tasker: {
               findMany: jest.fn(),
             },
@@ -49,6 +56,13 @@ describe("AiService", () => {
           provide: ResumeService,
           useValue: {
             generateResume: jest.fn(),
+            generateResumeForTasker: jest.fn(),
+          },
+        },
+        {
+          provide: "AI_SERVICE",
+          useValue: {
+            chat: jest.fn(),
           },
         },
       ],
@@ -57,6 +71,7 @@ describe("AiService", () => {
     service = module.get<AiService>(AiService);
     prismaService = module.get(PrismaService);
     embeddingsService = module.get(EmbeddingsService);
+    aiProvider = module.get("AI_SERVICE");
   });
 
   it("should be defined", () => {
@@ -79,6 +94,56 @@ describe("AiService", () => {
     expect(queryArg.values).toContain("%Jimma%");
   });
 
+  it("translates Oromo queries before searching", async () => {
+    aiProvider.chat.mockResolvedValue("electrician in Jimma");
+    embeddingsService.generateEmbedding.mockResolvedValue([0.11, 0.22]);
+    prismaService.$queryRaw.mockResolvedValue([]);
+
+    await service.semanticSearchTaskers({
+      query: "mana harka elektirikii Jimmaa keessa",
+      originalLanguage: OriginalLanguageCode.OM,
+      limit: 5,
+    });
+
+    expect(aiProvider.chat).toHaveBeenCalled();
+    expect(embeddingsService.generateEmbedding).toHaveBeenCalledWith(
+      "electrician in Jimma",
+    );
+  });
+
+  it("translates Amharic queries when using amh code", async () => {
+    aiProvider.chat.mockResolvedValue("electrician in Addis Ababa");
+    embeddingsService.generateEmbedding.mockResolvedValue([0.31, 0.41]);
+    prismaService.$queryRaw.mockResolvedValue([]);
+
+    await service.semanticSearchTaskers({
+      query: "የኤሌክትሪክ ባለሙያ አዲስ አበባ",
+      originalLanguage: OriginalLanguageCode.AMH,
+      limit: 5,
+    });
+
+    expect(aiProvider.chat).toHaveBeenCalled();
+    expect(embeddingsService.generateEmbedding).toHaveBeenCalledWith(
+      "electrician in Addis Ababa",
+    );
+  });
+
+  it("uses English queries directly without translation", async () => {
+    embeddingsService.generateEmbedding.mockResolvedValue([0.51, 0.61]);
+    prismaService.$queryRaw.mockResolvedValue([]);
+
+    await service.semanticSearchTaskers({
+      query: "Need an electrician in Jimma",
+      originalLanguage: OriginalLanguageCode.EN,
+      limit: 5,
+    });
+
+    expect(aiProvider.chat).not.toHaveBeenCalled();
+    expect(embeddingsService.generateEmbedding).toHaveBeenCalledWith(
+      "Need an electrician in Jimma",
+    );
+  });
+
   it("uses explicit location over inferred query location", async () => {
     embeddingsService.generateEmbedding.mockResolvedValue([0.56, 0.78]);
     prismaService.$queryRaw.mockResolvedValue([]);
@@ -95,5 +160,93 @@ describe("AiService", () => {
 
     expect(queryArg.values).toContain("%Jimma%");
     expect(queryArg.values).not.toContain("%Adama%");
+  });
+
+  it("translates manual transcription before searching", async () => {
+    aiProvider.chat.mockResolvedValue("electrician in Jimma");
+    embeddingsService.generateEmbedding.mockResolvedValue([0.1, 0.2]);
+    prismaService.$queryRaw.mockResolvedValue([]);
+
+    const result = await service.searchTaskersFromTranscription({
+      transcription: "mana harka elektirikii Jimmaa keessa",
+      originalLanguage: OriginalLanguageCode.OM,
+    });
+
+    expect(aiProvider.chat).toHaveBeenCalled();
+    expect(result.translatedQuery).toBe("electrician in Jimma");
+  });
+
+  it("adds explanation, confidence, and warnings to semantic search results", async () => {
+    embeddingsService.generateEmbedding.mockResolvedValue([0.3, 0.4]);
+    prismaService.$queryRaw.mockResolvedValue([
+      {
+        taskerId: "tasker-1",
+        name: "Abel Tesfaye",
+        primarySkill: "Cleaning",
+        experienceYears: 6,
+        similarityScore: 0.81,
+        rating: 4.8,
+        totalReviews: 40,
+        completionRate: 92,
+        pricePerHour: 20,
+      },
+      {
+        taskerId: "tasker-2",
+        name: "New Worker",
+        primarySkill: "Cleaning",
+        experienceYears: 1,
+        similarityScore: 0.25,
+        rating: 0,
+        totalReviews: 0,
+        completionRate: 0,
+        pricePerHour: 40,
+      },
+    ]);
+
+    const result = await service.semanticSearchTaskers({
+      query: "Looking for cleaning service",
+      limit: 2,
+    });
+
+    expect(result[0].matchConfidence).toBe("High");
+    expect(result[0].recommendationReasons).toEqual(
+      expect.arrayContaining([
+        "Matches your request for Cleaning",
+        "Strong semantic match for your request",
+        "Highly rated professional",
+        "Trusted by many customers",
+      ]),
+    );
+    expect(result[0].trustWarnings).toEqual([]);
+
+    expect(result[1].matchConfidence).toBe("Low");
+    expect(result[1].trustWarnings).toEqual(
+      expect.arrayContaining([
+        "No customer reviews yet",
+        "New profile with limited feedback",
+        "No completed jobs recorded yet",
+      ]),
+    );
+  });
+
+  it("retries semantic search after reconnect when server closes connection", async () => {
+    embeddingsService.generateEmbedding.mockResolvedValue([0.2, 0.5]);
+    prismaService.$queryRaw
+      .mockRejectedValueOnce({
+        name: "PrismaClientKnownRequestError",
+        code: "N/A",
+        message: "Raw query failed. Message: Server has closed the connection.",
+      })
+      .mockResolvedValueOnce([]);
+
+    const result = await service.semanticSearchTaskers({
+      query: "Need a plumber in Jimma",
+      limit: 5,
+    });
+
+    expect(result).toEqual([]);
+    expect(prismaService.$disconnect).toHaveBeenCalledTimes(1);
+    expect(prismaService.$connect).toHaveBeenCalledTimes(1);
+    expect(prismaService.$queryRaw).toHaveBeenCalledTimes(2);
   });
 });

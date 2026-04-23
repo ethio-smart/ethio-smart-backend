@@ -14,15 +14,15 @@ import { sendSMS } from "../util/sms";
 import { log } from "console";
 import { Logger } from '@nestjs/common';
 
-
-
 @Injectable()
 export class RequestService {
+  private readonly logger = new Logger(RequestService.name); // ✅ here
+
   constructor(
     private prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
-    private readonly logger = new Logger('InviteTaskersService')
   ) {}
+
 
   // POST /requests
   async createRequest(userId: string, dto: CreateRequestDto) {

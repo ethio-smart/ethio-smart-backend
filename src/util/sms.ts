@@ -2,7 +2,7 @@
 import axios from "axios";
 
 
-export const sendSmd =async (to: string,message:string)=>{
+export const sendSMS =async (to: string,message:string)=>{
     const token = process.env.TOKEN;
     const formData ={
         to: to,

@@ -10,6 +10,7 @@ import { CreateRequestDto } from "./dto/create-request.dto";
 import { CreateRequestFromServiceDto } from "./dto/create-request-from-service.dto";
 import { BookingStatus, NotificationType, RequestStatus } from "@prisma/client";
 import { NotificationsService } from "../notifications/notifications.service";
+import { sendSMS } from "../util/sms";
 
 @Injectable()
 export class RequestService {
@@ -78,7 +79,16 @@ export class RequestService {
         availability: true,
         status: "APPROVED",
       },
-      select: { id: true, userId: true },
+      select: {
+        id: true,
+        userId: true,
+        user: {
+          select: {
+            firstName: true,
+            phone: true,
+          },
+        },
+      },
     });
 
     if (validTaskers.length === 0) {
@@ -118,6 +128,15 @@ export class RequestService {
           },
         }),
       ),
+    );
+
+    await Promise.all(
+      validTaskers
+        .filter((tasker) => Boolean(tasker.user?.phone))
+        .map((tasker) => {
+          const message = `Hello ${tasker.user?.firstName ?? "Tasker"}, you have received a new service request invitation.`;
+          return sendSMS(tasker.user!.phone!, message);
+        }),
     );
 
     return {

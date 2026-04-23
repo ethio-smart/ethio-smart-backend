@@ -11,7 +11,6 @@ import { CreateRequestFromServiceDto } from "./dto/create-request-from-service.d
 import { BookingStatus, NotificationType, RequestStatus } from "@prisma/client";
 import { NotificationsService } from "../notifications/notifications.service";
 import { sendSMS } from "../util/sms";
-import { log } from "console";
 import { Logger } from '@nestjs/common';
 
 @Injectable()
@@ -22,6 +21,49 @@ export class RequestService {
     private prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
   ) {}
+
+  private sendInviteSmsInBackground(
+    smsTargets: Array<{
+      id: string;
+      user?: {
+        firstName: string | null;
+        phone: string | null;
+      } | null;
+    }>,
+  ): void {
+    void Promise.allSettled(
+      smsTargets.map(async (tasker) => {
+        const phone = tasker.user?.phone;
+
+        if (!phone) {
+          this.logger.warn(
+            `Skipping SMS: no phone number | taskerId=${tasker.id}`,
+          );
+          return;
+        }
+
+        const message = `Hello ${tasker.user?.firstName ?? "Tasker"}, you have received a new service request invitation.`;
+        const result = await sendSMS(phone, message);
+
+        if (result.success) {
+          this.logger.log(`SMS sent | taskerId=${tasker.id} | to=${phone}`);
+          return;
+        }
+
+        this.logger.error(
+          `SMS failed | taskerId=${tasker.id} | to=${phone} | message=${result.message}`,
+        );
+      }),
+    ).then((results) => {
+      const failedCount = results.filter(
+        (r) => r.status === "rejected",
+      ).length;
+
+      this.logger.log(
+        `SMS dispatch finished | attempted=${results.length} | failed=${failedCount}`,
+      );
+    });
+  }
 
 
   // POST /requests
@@ -161,14 +203,8 @@ async inviteTaskers(
   const smsTargets = validTaskers.filter((tasker) => Boolean(tasker.user?.phone));
   this.logger.log(`Sending SMS | count=${smsTargets.length}`);
 
-  await Promise.all(
-    smsTargets.map((tasker) => {
-      const message = `Hello ${tasker.user?.firstName ?? "Tasker"}, you have received a new service request invitation.`;
-      return sendSMS(tasker.user!.phone!, message);
-    }),
-  );
-
-  this.logger.log(`SMS sent successfully`);
+  this.sendInviteSmsInBackground(smsTargets);
+  this.logger.log(`SMS dispatch started (non-blocking)`);
 
   this.logger.log(`inviteTaskers completed successfully`);
 

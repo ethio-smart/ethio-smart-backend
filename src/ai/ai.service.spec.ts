@@ -13,6 +13,9 @@ describe("AiService", () => {
     $queryRaw: jest.Mock;
     $disconnect: jest.Mock;
     $connect: jest.Mock;
+    category: {
+      findMany: jest.Mock;
+    };
     tasker: {
       findMany: jest.Mock;
     };
@@ -37,6 +40,9 @@ describe("AiService", () => {
             $queryRaw: jest.fn(),
             $disconnect: jest.fn(),
             $connect: jest.fn(),
+            category: {
+              findMany: jest.fn().mockResolvedValue([]),
+            },
             tasker: {
               findMany: jest.fn(),
             },
@@ -193,6 +199,7 @@ describe("AiService", () => {
       {
         taskerId: "tasker-1",
         name: "Abel Tesfaye",
+        categoryId: null,
         primarySkill: "Cleaning",
         experienceYears: 6,
         similarityScore: 0.81,
@@ -205,6 +212,7 @@ describe("AiService", () => {
       {
         taskerId: "tasker-2",
         name: "New Worker",
+        categoryId: null,
         primarySkill: "Cleaning",
         experienceYears: 1,
         similarityScore: 0.25,
@@ -242,8 +250,45 @@ describe("AiService", () => {
     );
   });
 
+  it("attaches a matched category id when the query resolves to a category", async () => {
+    embeddingsService.generateEmbedding.mockResolvedValue([0.6, 0.7]);
+    prismaService.category.findMany.mockResolvedValue([
+      {
+        id: "453a47db-d346-467d-a781-be1cff3eec65",
+        name: "Tutoring",
+        description:
+          "Educational services that help students improve their knowledge and academic performance through private lessons and skill training.",
+      },
+    ]);
+    prismaService.$queryRaw.mockResolvedValue([
+      {
+        taskerId: "tasker-1",
+        name: "Tutor Pro",
+        categoryId: null,
+        bio: "Experienced private tutor",
+        location: "Addis Ababa",
+        primarySkill: "Tutoring",
+        experienceYears: 4,
+        similarityScore: 0.88,
+        rating: 4.9,
+        totalReviews: 12,
+        completionRate: 90,
+        price: 25,
+        priceType: "HOURLY",
+      },
+    ]);
+
+    const result = await service.semanticSearchTaskers({
+      query: "Need tutoring for mathematics",
+      limit: 5,
+    });
+
+    expect(result[0].categoryId).toBe("453a47db-d346-467d-a781-be1cff3eec65");
+  });
+
   it("includes location and budget reasons when user constraints are satisfied", async () => {
     embeddingsService.generateEmbedding.mockResolvedValue([0.2, 0.3]);
+    prismaService.category.findMany.mockResolvedValue([]);
     prismaService.$queryRaw.mockResolvedValue([
       {
         taskerId: "tasker-3",
@@ -278,6 +323,7 @@ describe("AiService", () => {
 
   it("retries semantic search after reconnect when server closes connection", async () => {
     embeddingsService.generateEmbedding.mockResolvedValue([0.2, 0.5]);
+    prismaService.category.findMany.mockResolvedValue([]);
     prismaService.$queryRaw
       .mockRejectedValueOnce({
         name: "PrismaClientKnownRequestError",

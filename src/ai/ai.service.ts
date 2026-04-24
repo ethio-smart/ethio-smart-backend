@@ -349,6 +349,11 @@ export class AiService {
       dto.query,
       dto.originalLanguage,
     );
+
+    if (!this.isLikelyServiceSearchQuery(query)) {
+      return [];
+    }
+
     const limit = dto.limit ?? 10;
     const explicitLocation = this.normalizeLocation(dto.location);
     const inferredLocation = this.extractLocationFromQuery(query);
@@ -707,6 +712,35 @@ export class AiService {
     }
 
     return originalLanguage !== "en";
+  }
+
+  private isLikelyServiceSearchQuery(query: string): boolean {
+    const normalizedQuery = query.trim().toLowerCase();
+
+    if (!normalizedQuery) {
+      return false;
+    }
+
+    const conversationalPatterns = [
+      /^(who are you|what are you|what is your name|hello|hi|hey|how are you|thanks|thank you)[\s.!?]*$/,
+    ];
+
+    if (conversationalPatterns.some((pattern) => pattern.test(normalizedQuery))) {
+      return false;
+    }
+
+    const serviceKeywordPattern =
+      /\b(electrician|electrical|plumber|plumbing|cleaner|cleaning|carpenter|painting|painter|mechanic|repair|fix|installation|install|wiring|maintenance|service|teacher|tutor|cook|gardener|beauty|hair|nail|spa|driver|delivery|laundry)\b/;
+    const serviceIntentPattern =
+      /\b(need|looking for|find|hire|book|get me|help with|want|search|request)\b/;
+    const serviceConstraintPattern =
+      /\b(in|near|around|under|below|less than|more than|at least|max(?:imum)?|min(?:imum)?|price|hourly|daily|weekly|monthly)\b/;
+
+    return (
+      serviceKeywordPattern.test(normalizedQuery) ||
+      serviceIntentPattern.test(normalizedQuery) ||
+      serviceConstraintPattern.test(normalizedQuery)
+    );
   }
 
   private describeLanguageCode(languageCode: string): string {

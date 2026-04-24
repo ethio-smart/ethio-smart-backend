@@ -13,6 +13,9 @@ describe("AiService", () => {
     $queryRaw: jest.Mock;
     $disconnect: jest.Mock;
     $connect: jest.Mock;
+    category: {
+      findMany: jest.Mock;
+    };
     tasker: {
       findMany: jest.Mock;
     };
@@ -37,6 +40,9 @@ describe("AiService", () => {
             $queryRaw: jest.fn(),
             $disconnect: jest.fn(),
             $connect: jest.fn(),
+            category: {
+              findMany: jest.fn().mockResolvedValue([]),
+            },
             tasker: {
               findMany: jest.fn(),
             },
@@ -193,6 +199,7 @@ describe("AiService", () => {
       {
         taskerId: "tasker-1",
         name: "Abel Tesfaye",
+        categoryId: null,
         primarySkill: "Cleaning",
         experienceYears: 6,
         similarityScore: 0.81,
@@ -205,6 +212,7 @@ describe("AiService", () => {
       {
         taskerId: "tasker-2",
         name: "New Worker",
+        categoryId: null,
         primarySkill: "Cleaning",
         experienceYears: 1,
         similarityScore: 0.25,
@@ -278,6 +286,7 @@ describe("AiService", () => {
 
   it("retries semantic search after reconnect when server closes connection", async () => {
     embeddingsService.generateEmbedding.mockResolvedValue([0.2, 0.5]);
+    prismaService.category.findMany.mockResolvedValue([]);
     prismaService.$queryRaw
       .mockRejectedValueOnce({
         name: "PrismaClientKnownRequestError",

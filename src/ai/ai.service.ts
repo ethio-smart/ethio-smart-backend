@@ -22,6 +22,7 @@ type SemanticTaskerRow = {
   name: string;
   bio: string;
   location: string;
+  categoryId: string | null;
   primarySkill: string;
   experienceYears: number;
   similarityScore: number;
@@ -472,6 +473,9 @@ export class AiService {
 
     const limit = Math.min(Math.max(filters.limit, 1), 50);
     const vectorLiteral = this.toPgVectorLiteral(queryEmbedding);
+    const resolvedCategory = await this.resolveCategoryForQuery(
+      filters.query ?? "",
+    );
 
     const conditions: Prisma.Sql[] = [Prisma.sql`t."embedding" IS NOT NULL`];
 
@@ -512,6 +516,18 @@ export class AiService {
       );
     }
 
+    if (resolvedCategory) {
+      conditions.push(
+        Prisma.sql`EXISTS (
+          SELECT 1
+          FROM "Service" s
+          WHERE s."taskerId" = t."id"
+            AND s."categoryId" = ${resolvedCategory.id}
+            AND s."isActive" = true
+        )`,
+      );
+    }
+
     const whereClause = Prisma.join(conditions, " AND ");
 
     const searchQuerySql = Prisma.sql`
@@ -520,6 +536,7 @@ export class AiService {
             TRIM(CONCAT(u."firstName", ' ', u."lastName")) AS "name",
             COALESCE(t."bio", '') AS "bio",
             COALESCE(t."location", '') AS "location",
+            primary_service."categoryId" AS "categoryId",
             COALESCE(primary_service."title", primary_service."categoryName", 'General') AS "primarySkill",
             GREATEST(EXTRACT(YEAR FROM AGE(NOW(), t."createdAt"))::int, 0) AS "experienceYears",
             (1 - (t."embedding" <=> ${vectorLiteral}::vector))::float AS "similarityScore",
@@ -534,6 +551,7 @@ export class AiService {
             SELECT
               s."title" AS "title",
               c."name" AS "categoryName",
+              c."id" AS "categoryId",
               s."price" AS "price",
               s."priceType" AS "priceType"
             FROM "Service" s
@@ -564,6 +582,7 @@ export class AiService {
         name: row.name,
         bio: row.bio ?? "",
         location: row.location ?? "",
+        categoryId: row.categoryId ?? resolvedCategory?.id ?? null,
         primarySkill: row.primarySkill,
         experienceYears: Number(row.experienceYears ?? 0),
         similarityScore: Number(row.similarityScore ?? 0),

@@ -29,6 +29,13 @@ export class MatchedTaskerDto {
   location!: string;
 
   @ApiProperty({
+    example: "453a47db-d346-467d-a781-be1cff3eec65",
+    description: "Matched category ID, when the query resolves to a category",
+    nullable: true,
+  })
+  categoryId!: string | null;
+
+  @ApiProperty({
     example: "Electrician",
     description: "Primary skill of the tasker",
   })

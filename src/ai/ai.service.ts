@@ -38,6 +38,11 @@ type TaskerExplanation = {
   trustWarnings: string[];
 };
 
+type PriceFilters = {
+  minPricePerHour?: number;
+  maxPricePerHour?: number;
+};
+
 export type UpsertTaskerProfileResult = {
   taskerId: string;
   userId: string;
@@ -566,6 +571,9 @@ export class AiService {
 
       const averagePriceByType =
         this.calculateAveragePriceByType(normalizedRows);
+      const inferredPriceFilters = this.extractPriceFiltersFromQuery(
+        filters.query ?? "",
+      );
 
       return normalizedRows.map((tasker) => ({
         ...tasker,
@@ -573,6 +581,13 @@ export class AiService {
           filters.query ?? "",
           tasker,
           averagePriceByType,
+          {
+            location: filters.location,
+            minPricePerHour:
+              filters.minPricePerHour ?? inferredPriceFilters.minPricePerHour,
+            maxPricePerHour:
+              filters.maxPricePerHour ?? inferredPriceFilters.maxPricePerHour,
+          },
         ),
       }));
     } catch (error) {
@@ -752,6 +767,7 @@ export class AiService {
   private generateTaskerExplanation(
     query: string,
     tasker: {
+      location: string;
       primarySkill: string;
       similarityScore: number;
       rating: number;
@@ -762,9 +778,18 @@ export class AiService {
       experienceYears: number;
     },
     averagePriceByType: Partial<Record<PriceType, number>>,
+    filters: {
+      location?: string;
+      minPricePerHour?: number;
+      maxPricePerHour?: number;
+    },
   ): TaskerExplanation {
     const normalizedQuery = query.toLowerCase();
     const normalizedSkill = tasker.primarySkill.toLowerCase();
+    const normalizedTaskerLocation = tasker.location.trim().toLowerCase();
+    const normalizedRequestedLocation = (filters.location ?? "")
+      .trim()
+      .toLowerCase();
     const completionRateRatio = this.toCompletionRateRatio(
       tasker.completionRate,
     );
@@ -777,6 +802,13 @@ export class AiService {
           : "Low";
 
     const reasons: string[] = [];
+
+    if (
+      normalizedRequestedLocation &&
+      normalizedTaskerLocation.includes(normalizedRequestedLocation)
+    ) {
+      reasons.push(`Located in ${filters.location}`);
+    }
 
     if (
       normalizedQuery &&
@@ -815,6 +847,20 @@ export class AiService {
       tasker.price < averageForType
     ) {
       reasons.push("Affordable service pricing");
+    }
+
+    if (
+      tasker.price !== null &&
+      filters.maxPricePerHour !== undefined &&
+      tasker.price <= filters.maxPricePerHour
+    ) {
+      reasons.push(`Within your budget (<= ${filters.maxPricePerHour})`);
+    } else if (
+      tasker.price !== null &&
+      filters.minPricePerHour !== undefined &&
+      tasker.price >= filters.minPricePerHour
+    ) {
+      reasons.push(`Matches your minimum budget (${filters.minPricePerHour}+)`);
     }
 
     if (tasker.experienceYears >= 5) {
@@ -859,6 +905,38 @@ export class AiService {
     }
 
     return completionRate;
+  }
+
+  private extractPriceFiltersFromQuery(query: string): PriceFilters {
+    if (!query?.trim()) {
+      return {};
+    }
+
+    const normalizedQuery = query.toLowerCase();
+    const maxPriceMatch = normalizedQuery.match(
+      /(?:under|below|less than|at most|max(?:imum)?|<=)\s*(\d+(?:\.\d+)?)/,
+    );
+    const minPriceMatch = normalizedQuery.match(
+      /(?:over|above|more than|at least|min(?:imum)?|>=)\s*(\d+(?:\.\d+)?)/,
+    );
+
+    const maxPricePerHour = maxPriceMatch
+      ? Number(maxPriceMatch[1])
+      : undefined;
+    const minPricePerHour = minPriceMatch
+      ? Number(minPriceMatch[1])
+      : undefined;
+
+    return {
+      minPricePerHour:
+        minPricePerHour !== undefined && Number.isFinite(minPricePerHour)
+          ? minPricePerHour
+          : undefined,
+      maxPricePerHour:
+        maxPricePerHour !== undefined && Number.isFinite(maxPricePerHour)
+          ? maxPricePerHour
+          : undefined,
+    };
   }
 
   private toPgVectorLiteral(values: number[]): string {

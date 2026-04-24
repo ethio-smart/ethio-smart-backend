@@ -231,6 +231,40 @@ describe("AiService", () => {
     );
   });
 
+  it("includes location and budget reasons when user constraints are satisfied", async () => {
+    embeddingsService.generateEmbedding.mockResolvedValue([0.2, 0.3]);
+    prismaService.$queryRaw.mockResolvedValue([
+      {
+        taskerId: "tasker-3",
+        name: "Donald Trump",
+        bio: "Professional electrician with 5+ years of experience",
+        location: "Arada, Addis Ababa",
+        primarySkill:
+          "Deep electrical maintenance and installation inside home.",
+        experienceYears: 0,
+        similarityScore: 0.245,
+        rating: 0,
+        totalReviews: 0,
+        completionRate: 0,
+        price: 5,
+        priceType: "DAILY",
+      },
+    ]);
+
+    const result = await service.semanticSearchTaskers({
+      query: "Fix house electrical wiring with less than 10 price per hour",
+      location: "Addis Ababa",
+      limit: 10,
+    });
+
+    expect(result[0].recommendationReasons).toEqual(
+      expect.arrayContaining([
+        "Located in Addis Ababa",
+        "Within your budget (<= 10)",
+      ]),
+    );
+  });
+
   it("retries semantic search after reconnect when server closes connection", async () => {
     embeddingsService.generateEmbedding.mockResolvedValue([0.2, 0.5]);
     prismaService.$queryRaw

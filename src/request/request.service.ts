@@ -95,22 +95,15 @@ export class RequestService {
       },
     });
   }
-async inviteTaskers(
-  userId: string,
-  serviceRequestId: string,
-  taskerIds: string[],
-) {
+async inviteTaskers(userId: string, serviceRequestId: string, taskerIds: string[]) {
   const request = await this.prisma.serviceRequest.findUnique({
     where: { id: serviceRequestId },
   });
 
   if (!request) throw new NotFoundException("Request not found");
-  if (request.userId !== userId)
-    throw new ForbiddenException("Not your request");
-  if (request.status !== RequestStatus.PENDING)
-    throw new BadRequestException("Not pending");
-  if (!taskerIds?.length)
-    throw new BadRequestException("No taskers");
+  if (request.userId !== userId) throw new ForbiddenException("Not your request");
+  if (request.status !== RequestStatus.PENDING) throw new BadRequestException("Not pending");
+  if (!taskerIds?.length) throw new BadRequestException("No taskers");
 
   const taskers = await this.prisma.tasker.findMany({
     where: {
@@ -126,8 +119,7 @@ async inviteTaskers(
     },
   });
 
-  if (!taskers.length)
-    throw new BadRequestException("No valid taskers");
+  if (!taskers.length) throw new BadRequestException("No valid taskers");
 
   await this.prisma.taskerRequestInvitation.createMany({
     data: taskers.map((t) => ({
@@ -137,7 +129,6 @@ async inviteTaskers(
       status: RequestStatus.PENDING,
       updatedAt: new Date(),
     })),
-    skipDuplicates: true,
   });
 
   const invitations = await this.prisma.taskerRequestInvitation.findMany({
@@ -145,24 +136,27 @@ async inviteTaskers(
     select: { taskerId: true, status: true },
   });
 
-  await Promise.all(
-    taskers.map(async (t) => {
-      await this.notificationsService.enqueueNotification({
-        userId: t.userId,
-        type: NotificationType.TASKER_REQUEST,
-        title: "New service request",
-        message: "You have a new request invitation.",
-        data: { serviceRequestId },
-      });
+  // 🔥 SERIAL SMS (IMPORTANT FIX)
+  for (const t of taskers) {
+    await this.notificationsService.enqueueNotification({
+      userId: t.userId,
+      type: NotificationType.TASKER_REQUEST,
+      title: "New service request",
+      message: "You have a new request invitation.",
+      data: { serviceRequestId },
+    });
 
-      if (t.user?.phone) {
+    if (t.user?.phone) {
+      try {
         await sendSMS(
           t.user.phone,
           `Hello ${t.user.firstName ?? "Tasker"}, you have a new request.`,
         );
+      } catch (e) {
+        this.logger.error(`SMS failed for ${t.id}`, e);
       }
-    }),
-  );
+    }
+  }
 
   return {
     serviceRequestId,
@@ -170,7 +164,6 @@ async inviteTaskers(
     invitedTaskers: invitations,
   };
 }
-
   async createRequestFromService(
     userId: string,
     serviceId: string,

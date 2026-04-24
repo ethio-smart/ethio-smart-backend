@@ -1,23 +1,20 @@
 import axios from "axios";
 
 export const sendSMS = async (to: string, message: string) => {
-  const url = process.env.PHONE;
-  const token = process.env.TOKEN;
+  const url = process.env.PHONE!;
+  const token = process.env.TOKEN!;
 
-  const response = await axios({
-    method: "POST",
+  const res = await axios.post(
     url,
-    data: { to, message },
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: token,
-      Connection: "close", // 🔥 important
+    { to, message },
+    {
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: token,
+      },
+      timeout: 15000, 
     },
-    timeout: 30000,
-    proxy: false,
-    decompress: false,
-    validateStatus: () => true,
-  });
+  );
 
-  return response.data;
+  return res.data;
 };

@@ -6,6 +6,7 @@ import { NotificationsService } from "../../notifications/notifications.service"
 import { NotificationType } from "@prisma/client";
 import { AiService } from "../../ai/ai.service";
 import { BackfillTaskerEmbeddingsDto } from "./dto/backfill-tasker-embeddings.dto";
+import { sendSMS } from "../../util/sms";
 
 @Injectable()
 export class UsersService {
@@ -44,6 +45,7 @@ export class UsersService {
   // ----------------- TASKER -----------------
   async getAllTaskers() {
     return this.prisma.tasker.findMany({
+      where: { status: "APPROVED" },
       include: { user: true, services: true },
       orderBy: { createdAt: "desc" },
     });
@@ -92,6 +94,11 @@ export class UsersService {
       message: "Your tasker profile has been approved.",
       data: { taskerId },
     });
+
+    if (tasker.user?.phone) {
+      const message = `Hello ${tasker.user.firstName ?? "Tasker"}, your account has been verified. You can now start accepting service requests.`;
+      await sendSMS(tasker.user.phone, message);
+    }
 
     await this.aiService.regenerateTaskerAiArtifacts(taskerId);
 

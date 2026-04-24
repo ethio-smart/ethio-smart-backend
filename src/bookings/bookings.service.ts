@@ -369,50 +369,71 @@ export class BookingsService {
 
     return this.paymentService.initializePayment(enrichedPaymentData);
   }
-
-  async createReview(userId: string, bookingId: string, dto: CreateReviewDto) {
-    if (dto.rating < 1 || dto.rating > 5) {
-      throw new BadRequestException("Rating must be between 1 and 5");
-    }
-
-    const booking = await this.prisma.booking.findUnique({
-      where: { id: bookingId },
-      include: { review: true },
-    });
-
-    if (!booking) {
-      throw new NotFoundException("Booking not found");
-    }
-
-    if (booking.userId !== userId) {
-      throw new ForbiddenException("You can only review your own booking");
-    }
-
-    if (booking.status !== BookingStatus.COMPLETED) {
-      throw new BadRequestException("Only completed bookings can be reviewed");
-    }
-
-    if (booking.review) {
-      throw new BadRequestException("Booking is already reviewed");
-    }
-
-    return this.prisma.review.create({
-      data: {
-        bookingId,
-        userId,
-        taskerId: booking.taskerId,
-        rating: dto.rating,
-        comment: dto.comment,
-      },
-      include: {
-        user: true,
-        tasker: {
-          include: { user: true },
-        },
-      },
-    });
+async createReview(userId: string, bookingId: string, dto: CreateReviewDto) {
+  if (dto.rating < 1 || dto.rating > 5) {
+    throw new BadRequestException("Rating must be between 1 and 5");
   }
 
+  const booking = await this.prisma.booking.findUnique({
+    where: { id: bookingId },
+    include: { review: true },
+  });
+
+  if (!booking) {
+    throw new NotFoundException("Booking not found");
+  }
+
+  if (booking.userId !== userId) {
+    throw new ForbiddenException("You can only review your own booking");
+  }
+
+  if (booking.status !== BookingStatus.COMPLETED) {
+    throw new BadRequestException("Only completed bookings can be reviewed");
+  }
+
+  if (booking.review) {
+    throw new BadRequestException("Booking is already reviewed");
+  }
+
+  // 🔹 Step 1: Create review
+  const review = await this.prisma.review.create({
+    data: {
+      bookingId,
+      userId,
+      taskerId: booking.taskerId,
+      rating: dto.rating,
+      comment: dto.comment,
+    },
+    include: {
+      user: true,
+      tasker: {
+        include: { user: true },
+      },
+    },
+  });
+
+  // 🔹 Step 2: Recalculate tasker rating
+  const aggregates = await this.prisma.review.aggregate({
+    where: { taskerId: booking.taskerId },
+    _avg: { rating: true },
+    _count: { rating: true },
+  });
+
+  // 🔹 Step 3: Update Tasker table
+  await this.prisma.tasker.update({
+    where: { id: booking.taskerId },
+    data: {
+      rating: aggregates._avg.rating
+        ? Number(aggregates._avg.rating.toFixed(2))
+        : 0,
+      totalReviews: aggregates._count.rating,
+    },
+  });
+
+  return review;
+}
+
+                                   
   async getTaskerReviews(taskerId: string) {
     const [reviews, aggregates] = await Promise.all([
       this.prisma.review.findMany({
@@ -436,7 +457,7 @@ export class BookingsService {
         _count: { rating: true },
       }),
     ]);
-
+        
     return {
       reviews,
       rating: {

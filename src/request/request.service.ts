@@ -10,13 +10,65 @@ import { CreateRequestDto } from "./dto/create-request.dto";
 import { CreateRequestFromServiceDto } from "./dto/create-request-from-service.dto";
 import { BookingStatus, NotificationType, RequestStatus } from "@prisma/client";
 import { NotificationsService } from "../notifications/notifications.service";
+import { sendSMS } from "../util/sms";
+import { Logger } from '@nestjs/common';
 
 @Injectable()
 export class RequestService {
+  private readonly logger = new Logger(RequestService.name); // ✅ here
+
   constructor(
     private prisma: PrismaService,
     private readonly notificationsService: NotificationsService,
   ) {}
+
+  private sendInviteSmsInBackground(
+    smsTargets: Array<{
+      id: string;
+      user?: {
+        firstName: string | null;
+        phone: string | null;
+      } | null;
+    }>,
+  ): void {
+    void Promise.allSettled(
+      smsTargets.map(async (tasker) => {
+        const phone = tasker.user?.phone;
+
+        if (!phone) {
+          this.logger.warn(
+            `Skipping SMS: no phone number | taskerId=${tasker.id}`,
+          );
+          return;
+        }
+
+        const message = `Hello ${tasker.user?.firstName ?? "Tasker"}, you have received a new service request invitation.`;
+        const result = await sendSMS(phone, message);
+
+        if (result.success) {
+          this.logger.log(`SMS sent | taskerId=${tasker.id} | to=${phone}`);
+          return true;
+        }
+
+        this.logger.error(
+          `SMS failed | taskerId=${tasker.id} | to=${phone} | message=${result.message}`,
+        );
+        return false;
+      }),
+    ).then((results) => {
+      const failedCount = results.filter((r) => {
+        if (r.status === "rejected") {
+          return true;
+        }
+        return r.value === false;
+      }).length;
+
+      this.logger.log(
+        `SMS dispatch finished | attempted=${results.length} | failed=${failedCount}`,
+      );
+    });
+  }
+
 
   // POST /requests
   async createRequest(userId: string, dto: CreateRequestDto) {
@@ -44,88 +96,128 @@ export class RequestService {
     });
   }
 
-  async inviteTaskers(
-    userId: string,
-    serviceRequestId: string,
-    taskerIds: string[],
-  ) {
-    const request = await this.prisma.serviceRequest.findUnique({
-      where: { id: serviceRequestId },
-    });
+async inviteTaskers(
+  userId: string,
+  serviceRequestId: string,
+  taskerIds: string[],
+) {
+  this.logger.log(`Starting inviteTaskers | userId=${userId} | requestId=${serviceRequestId}`);
 
-    if (!request) {
-      throw new NotFoundException("Request not found");
-    }
+  const request = await this.prisma.serviceRequest.findUnique({
+    where: { id: serviceRequestId },
+  });
 
-    if (request.userId !== userId) {
-      throw new ForbiddenException(
-        "You can only invite taskers for your own request",
-      );
-    }
-
-    if (request.status !== RequestStatus.PENDING) {
-      throw new BadRequestException("Only pending requests can be invited");
-    }
-
-    if (!taskerIds || taskerIds.length === 0) {
-      throw new BadRequestException("No taskers provided");
-    }
-
-    const validTaskers = await this.prisma.tasker.findMany({
-      where: {
-        id: { in: taskerIds },
-        isVerified: true,
-        availability: true,
-        status: "APPROVED",
-      },
-      select: { id: true, userId: true },
-    });
-
-    if (validTaskers.length === 0) {
-      throw new BadRequestException("No valid taskers found");
-    }
-
-    // Create invitations
-    await this.prisma.taskerRequestInvitation.createMany({
-      data: validTaskers.map((t) => ({
-        id: randomUUID(),
-        serviceRequestId,
-        taskerId: t.id,
-        status: RequestStatus.PENDING,
-        updatedAt: new Date(),
-      })),
-      skipDuplicates: true,
-    });
-
-    // Fetch ALL invitations for this request
-    const invitations = await this.prisma.taskerRequestInvitation.findMany({
-      where: { serviceRequestId },
-      select: {
-        taskerId: true,
-        status: true,
-      },
-    });
-
-    await Promise.all(
-      validTaskers.map((tasker) =>
-        this.notificationsService.enqueueNotification({
-          userId: tasker.userId,
-          type: NotificationType.TASKER_REQUEST,
-          title: "New service request",
-          message: "You have received a new service request invitation.",
-          data: {
-            serviceRequestId,
-          },
-        }),
-      ),
-    );
-
-    return {
-      serviceRequestId,
-      status: request.status, // ✅ request status
-      invitedTaskers: invitations, // ✅ ALL invited taskers
-    };
+  if (!request) {
+    this.logger.warn(`Request not found | requestId=${serviceRequestId}`);
+    throw new NotFoundException("Request not found");
   }
+
+  if (request.userId !== userId) {
+    this.logger.warn(`Unauthorized invite attempt | userId=${userId} | ownerId=${request.userId}`);
+    throw new ForbiddenException(
+      "You can only invite taskers for your own request",
+    );
+  }
+
+  if (request.status !== RequestStatus.PENDING) {
+    this.logger.warn(`Invalid status for invite | status=${request.status}`);
+    throw new BadRequestException("Only pending requests can be invited");
+  }
+
+  if (!taskerIds || taskerIds.length === 0) {
+    this.logger.warn(`No taskers provided`);
+    throw new BadRequestException("No taskers provided");
+  }
+
+  this.logger.log(`Fetching valid taskers | count=${taskerIds.length}`);
+
+  const validTaskers = await this.prisma.tasker.findMany({
+    where: {
+      id: { in: taskerIds },
+      isVerified: true,
+      availability: true,
+      status: "APPROVED",
+    },
+    select: {
+      id: true,
+      userId: true,
+      user: {
+        select: {
+          firstName: true,
+          phone: true,
+        },
+      },
+    },
+  });
+
+  this.logger.log(`Valid taskers found | count=${validTaskers.length}`);
+
+  if (validTaskers.length === 0) {
+    this.logger.warn(`No valid taskers after filtering`);
+    throw new BadRequestException("No valid taskers found");
+  }
+
+  // Create invitations
+  this.logger.log(`Creating invitations`);
+
+  await this.prisma.taskerRequestInvitation.createMany({
+    data: validTaskers.map((t) => ({
+      id: randomUUID(),
+      serviceRequestId,
+      taskerId: t.id,
+      status: RequestStatus.PENDING,
+      updatedAt: new Date(),
+    })),
+    skipDuplicates: true,
+  });
+
+  this.logger.log(`Invitations created`);
+
+  // Fetch ALL invitations for this request
+  const invitations = await this.prisma.taskerRequestInvitation.findMany({
+    where: { serviceRequestId },
+    select: {
+      taskerId: true,
+      status: true,
+    },
+  });
+
+  this.logger.log(`Fetched invitations | total=${invitations.length}`);
+
+  // Notifications
+  this.logger.log(`Sending notifications`);
+
+  await Promise.all(
+    validTaskers.map((tasker) =>
+      this.notificationsService.enqueueNotification({
+        userId: tasker.userId,
+        type: NotificationType.TASKER_REQUEST,
+        title: "New service request",
+        message: "You have received a new service request invitation.",
+        data: {
+          serviceRequestId,
+        },
+      }),
+    ),
+  );
+
+  this.logger.log(`Notifications enqueued`);
+
+  // SMS
+  const smsTargets = validTaskers.filter((tasker) => Boolean(tasker.user?.phone));
+  this.logger.log(`Sending SMS | count=${smsTargets.length}`);
+
+  this.sendInviteSmsInBackground(smsTargets);
+  this.logger.log(`SMS dispatch started (non-blocking)`);
+
+  this.logger.log(`inviteTaskers completed successfully`);
+
+  return {
+    serviceRequestId,
+    status: request.status,
+    invitedTaskers: invitations,
+  };
+}
 
   async createRequestFromService(
     userId: string,

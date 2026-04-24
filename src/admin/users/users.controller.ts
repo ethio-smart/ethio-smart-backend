@@ -47,7 +47,10 @@ export class UsersController {
   getAllPendingTaskers() {
     return this.usersService.getAllPendingTaskers();
   }
-
+  @Get("taskers/rejected")
+  getAllrejectedTaskers() {
+    return this.usersService.getAllrejectedTaskers();
+  }
   @Get("tasker/:taskerId")
   getSingleTasker(@Param("taskerId") taskerId: string) {
     return this.usersService.getTaskerById(taskerId);

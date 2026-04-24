@@ -51,6 +51,13 @@ export class UsersService {
     });
   }
 
+  async getAllrejectedTaskers() {
+    return this.prisma.tasker.findMany({
+      where: { status: "REJECTED" },
+      include: { user: true, services: true },
+    });
+  }
+
   async getAllPendingTaskers() {
     return this.prisma.tasker.findMany({
       where: { status: "PENDING" },

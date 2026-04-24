@@ -725,7 +725,9 @@ export class AiService {
       /^(who are you|what are you|what is your name|hello|hi|hey|how are you|thanks|thank you)[\s.!?]*$/,
     ];
 
-    if (conversationalPatterns.some((pattern) => pattern.test(normalizedQuery))) {
+    if (
+      conversationalPatterns.some((pattern) => pattern.test(normalizedQuery))
+    ) {
       return false;
     }
 

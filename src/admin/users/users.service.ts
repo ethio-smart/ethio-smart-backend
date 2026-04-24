@@ -45,6 +45,7 @@ export class UsersService {
   // ----------------- TASKER -----------------
   async getAllTaskers() {
     return this.prisma.tasker.findMany({
+      where: { status: "APPROVED" },
       include: { user: true, services: true },
       orderBy: { createdAt: "desc" },
     });

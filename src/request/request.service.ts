@@ -47,17 +47,21 @@ export class RequestService {
 
         if (result.success) {
           this.logger.log(`SMS sent | taskerId=${tasker.id} | to=${phone}`);
-          return;
+          return true;
         }
 
         this.logger.error(
           `SMS failed | taskerId=${tasker.id} | to=${phone} | message=${result.message}`,
         );
+        return false;
       }),
     ).then((results) => {
-      const failedCount = results.filter(
-        (r) => r.status === "rejected",
-      ).length;
+      const failedCount = results.filter((r) => {
+        if (r.status === "rejected") {
+          return true;
+        }
+        return r.value === false;
+      }).length;
 
       this.logger.log(
         `SMS dispatch finished | attempted=${results.length} | failed=${failedCount}`,

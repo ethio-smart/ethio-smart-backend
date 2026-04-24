@@ -44,6 +44,12 @@ type PriceFilters = {
   maxPricePerHour?: number;
 };
 
+type ResolvedCategory = {
+  id: string;
+  name: string;
+  description: string | null;
+};
+
 export type UpsertTaskerProfileResult = {
   taskerId: string;
   userId: string;
@@ -992,6 +998,82 @@ export class AiService {
           ? maxPricePerHour
           : undefined,
     };
+  }
+
+  private async resolveCategoryForQuery(
+    query: string,
+  ): Promise<ResolvedCategory | null> {
+    const normalizedQuery = query.trim().toLowerCase();
+
+    if (!normalizedQuery) {
+      return null;
+    }
+
+    const categories = await this.prisma.category.findMany({
+      select: {
+        id: true,
+        name: true,
+        description: true,
+      },
+    });
+
+    let bestCategory: ResolvedCategory | null = null;
+    let bestScore = 0;
+
+    for (const category of categories as ResolvedCategory[]) {
+      const score = this.scoreCategoryMatch(normalizedQuery, category);
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestCategory = category;
+      }
+    }
+
+    return bestScore >= 0.35 ? bestCategory : null;
+  }
+
+  private scoreCategoryMatch(
+    query: string,
+    category: ResolvedCategory,
+  ): number {
+    const categoryName = category.name.trim().toLowerCase();
+    const categoryDescription = (category.description ?? "")
+      .trim()
+      .toLowerCase();
+
+    if (!categoryName) {
+      return 0;
+    }
+
+    if (query === categoryName) {
+      return 1;
+    }
+
+    if (query.includes(categoryName)) {
+      return 0.95;
+    }
+
+    const queryTokens = new Set(query.split(/[^a-z0-9]+/).filter(Boolean));
+    const nameTokens = categoryName.split(/[^a-z0-9]+/).filter(Boolean);
+    const descriptionTokens = categoryDescription
+      .split(/[^a-z0-9]+/)
+      .filter(Boolean);
+
+    const sharedNameTokens = nameTokens.filter((token) =>
+      queryTokens.has(token),
+    );
+    const sharedDescriptionTokens = descriptionTokens.filter((token) =>
+      queryTokens.has(token),
+    );
+
+    const nameScore =
+      nameTokens.length > 0 ? sharedNameTokens.length / nameTokens.length : 0;
+    const descriptionScore =
+      descriptionTokens.length > 0
+        ? sharedDescriptionTokens.length / descriptionTokens.length
+        : 0;
+
+    return Math.max(nameScore, descriptionScore);
   }
 
   private toPgVectorLiteral(values: number[]): string {

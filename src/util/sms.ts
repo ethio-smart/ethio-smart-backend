@@ -47,7 +47,7 @@ export const sendSMS = async (
         headers: {
           Authorization: `${token ?? ""}`,
         },
-        timeout: SMS_TIMEOUT_MS,
+        timeout: 30000,
       },
     );
 

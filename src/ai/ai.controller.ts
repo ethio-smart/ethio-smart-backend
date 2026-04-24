@@ -86,6 +86,7 @@ export class AiController {
       example: {
         resume: {
           Name: "Abel Tesfaye",
+          Phone: "+251911223344",
           Location: "Addis Ababa",
           Summary:
             "Reliable electrician specializing in house wiring and installation work.",
@@ -132,6 +133,7 @@ export class AiController {
       example: {
         resume: {
           Name: "Abel Tesfaye",
+          Phone: "+251911223344",
           Location: "Addis Ababa",
           Summary:
             "Reliable electrician specializing in house wiring and installation work.",

@@ -10,6 +10,7 @@ import { IAiProvider } from "../interfaces/ai.interface";
 
 type ResumeProfile = {
   name: string;
+  phone?: string;
   skills: string[];
   experience: ExperienceEntry[];
   certifications: string[];
@@ -44,6 +45,7 @@ export type ExperienceEntry = {
 
 export type ResumeJson = {
   Name: string;
+  Phone: string;
   Location: string;
   Summary: string;
   Experience: ExperienceEntry[];
@@ -75,6 +77,7 @@ export class ResumeService {
       select: {
         id: true,
         email: true,
+        phone: true,
         firstName: true,
         lastName: true,
         createdAt: true,
@@ -153,6 +156,7 @@ export class ResumeService {
         user: {
           select: {
             email: true,
+            phone: true,
             firstName: true,
             lastName: true,
             createdAt: true,
@@ -202,6 +206,7 @@ export class ResumeService {
   private buildResumePrompt(profile: ResumeProfile): string {
     const payload = {
       name: profile.name,
+      phone: profile.phone ?? null,
       skills: profile.skills,
       experience: profile.experience,
       certifications: profile.certifications ?? [],
@@ -228,6 +233,7 @@ export class ResumeService {
       "Use exactly this schema and keys:",
       "{",
       '  "Name": "string",',
+      '  "Phone": "string",',
       '  "Location": "string",',
       '  "Summary": "string",',
       '  "Experience": [{"title":"string","location":"string","date":"string","description":"string"}],',
@@ -320,6 +326,7 @@ export class ResumeService {
 
     return {
       Name: this.toStringValue(value["Name"], profile.name || "Candidate"),
+      Phone: this.toStringValue(value["Phone"], profile.phone ?? "N/A"),
       Location: this.toStringValue(
         value["Location"],
         profile.location ?? "N/A",
@@ -510,6 +517,7 @@ export class ResumeService {
 
     return {
       name: fullName || user.email,
+      phone: user.phone ?? undefined,
       skills,
       experience,
       certifications: this.toStringArray(user.tasker?.certifications),
@@ -561,6 +569,7 @@ export class ResumeService {
 
     return {
       name: fullName || tasker.user?.email || "Tasker",
+      phone: tasker.user?.phone ?? undefined,
       skills,
       experience,
       certifications: this.toStringArray(tasker.certifications),

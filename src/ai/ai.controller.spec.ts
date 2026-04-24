@@ -183,6 +183,8 @@ describe("AiController", () => {
         {
           taskerId: "tasker-1",
           name: "Tasker One",
+          bio: "",
+          location: "Jimma",
           primarySkill: "Electrical",
           experienceYears: 5,
           similarityScore: 0.91,
@@ -210,6 +212,8 @@ describe("AiController", () => {
         {
           taskerId: "tasker-1",
           name: "Tasker One",
+          bio: "",
+          location: "Jimma",
           primarySkill: "Electrical",
           experienceYears: 5,
           similarityScore: 0.91,
@@ -231,6 +235,8 @@ describe("AiController", () => {
         {
           taskerId: "tasker-1",
           name: "Tasker One",
+          bio: "",
+          location: "Jimma",
           primarySkill: "Electrical",
           experienceYears: 5,
           similarityScore: 0.91,
@@ -261,6 +267,8 @@ describe("AiController", () => {
         {
           taskerId: "tasker-1",
           name: "Tasker One",
+          bio: "",
+          location: "Jimma",
           primarySkill: "Electrical",
           experienceYears: 5,
           similarityScore: 0.91,

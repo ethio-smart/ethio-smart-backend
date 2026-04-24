@@ -17,6 +17,18 @@ export class MatchedTaskerDto {
   name!: string;
 
   @ApiProperty({
+    example: "",
+    description: "Tasker bio",
+  })
+  bio!: string;
+
+  @ApiProperty({
+    example: "",
+    description: "Tasker location",
+  })
+  location!: string;
+
+  @ApiProperty({
     example: "Electrician",
     description: "Primary skill of the tasker",
   })

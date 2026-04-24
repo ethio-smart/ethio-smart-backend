@@ -189,7 +189,8 @@ describe("AiController", () => {
           rating: 4.8,
           totalReviews: 42,
           completionRate: 95,
-          pricePerHour: 120,
+          price: 120,
+          priceType: "HOURLY",
         },
       ],
     });
@@ -215,7 +216,8 @@ describe("AiController", () => {
           rating: 4.8,
           totalReviews: 42,
           completionRate: 95,
-          pricePerHour: 120,
+          price: 120,
+          priceType: "HOURLY",
         },
       ],
     });
@@ -235,7 +237,8 @@ describe("AiController", () => {
           rating: 4.8,
           totalReviews: 42,
           completionRate: 95,
-          pricePerHour: 120,
+          price: 120,
+          priceType: "HOURLY",
         },
       ],
     });
@@ -264,7 +267,8 @@ describe("AiController", () => {
           rating: 4.8,
           totalReviews: 42,
           completionRate: 95,
-          pricePerHour: 120,
+          price: 120,
+          priceType: "HOURLY",
         },
       ],
     });

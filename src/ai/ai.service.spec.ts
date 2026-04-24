@@ -188,7 +188,8 @@ describe("AiService", () => {
         rating: 4.8,
         totalReviews: 40,
         completionRate: 92,
-        pricePerHour: 20,
+        price: 20,
+        priceType: "HOURLY",
       },
       {
         taskerId: "tasker-2",
@@ -199,7 +200,8 @@ describe("AiService", () => {
         rating: 0,
         totalReviews: 0,
         completionRate: 0,
-        pricePerHour: 40,
+        price: 40,
+        priceType: "HOURLY",
       },
     ]);
 

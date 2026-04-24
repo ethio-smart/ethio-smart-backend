@@ -6,7 +6,7 @@ import {
   Logger,
   NotFoundException,
 } from "@nestjs/common";
-import { Prisma } from "@prisma/client";
+import { PriceType, Prisma } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import { EmbeddingsService } from "./embeddings/embeddings.service";
 import { ResumeService } from "./resume/resume.service";
@@ -26,7 +26,8 @@ type SemanticTaskerRow = {
   rating: number;
   totalReviews: number;
   completionRate: number;
-  pricePerHour: number | null;
+  price: number | null;
+  priceType: PriceType | null;
 };
 
 type TaskerExplanation = {
@@ -489,13 +490,13 @@ export class AiService {
 
     if (filters.minPricePerHour !== undefined) {
       conditions.push(
-        Prisma.sql`hourly.hourly_price IS NOT NULL AND hourly.hourly_price >= ${filters.minPricePerHour}`,
+        Prisma.sql`primary_service."price" IS NOT NULL AND primary_service."price" >= ${filters.minPricePerHour}`,
       );
     }
 
     if (filters.maxPricePerHour !== undefined) {
       conditions.push(
-        Prisma.sql`hourly.hourly_price IS NOT NULL AND hourly.hourly_price <= ${filters.maxPricePerHour}`,
+        Prisma.sql`primary_service."price" IS NOT NULL AND primary_service."price" <= ${filters.maxPricePerHour}`,
       );
     }
 
@@ -511,13 +512,16 @@ export class AiService {
             COALESCE(t."rating", 0)::float AS "rating",
             COALESCE(t."totalReviews", 0)::int AS "totalReviews",
             COALESCE((booking_stats.completed_count::float / NULLIF(booking_stats.total_count, 0)) * 100, 0)::float AS "completionRate",
-            hourly.hourly_price::float AS "pricePerHour"
+            primary_service."price"::float AS "price",
+            primary_service."priceType" AS "priceType"
           FROM "Tasker" t
           INNER JOIN "User" u ON u."id" = t."userId"
           LEFT JOIN LATERAL (
             SELECT
               s."title" AS "title",
-              c."name" AS "categoryName"
+              c."name" AS "categoryName",
+              s."price" AS "price",
+              s."priceType" AS "priceType"
             FROM "Service" s
             LEFT JOIN "Category" c ON c."id" = s."categoryId"
             WHERE s."taskerId" = t."id" AND s."isActive" = true
@@ -532,14 +536,6 @@ export class AiService {
             FROM "Booking" b
             GROUP BY b."taskerId"
           ) booking_stats ON booking_stats."taskerId" = t."id"
-          LEFT JOIN (
-            SELECT
-              s."taskerId",
-              MIN(s."price") AS hourly_price
-            FROM "Service" s
-            WHERE s."isActive" = true AND s."priceType" = 'HOURLY'
-            GROUP BY s."taskerId"
-          ) hourly ON hourly."taskerId" = t."id"
           WHERE ${whereClause}
           ORDER BY t."embedding" <=> ${vectorLiteral}::vector ASC
           LIMIT ${limit}
@@ -558,18 +554,19 @@ export class AiService {
         rating: Number(row.rating ?? 0),
         totalReviews: Number(row.totalReviews ?? 0),
         completionRate: Number(row.completionRate ?? 0),
-        pricePerHour:
-          row.pricePerHour === null ? null : Number(row.pricePerHour),
+        price: row.price === null ? null : Number(row.price),
+        priceType: row.priceType ?? null,
       }));
 
-      const averagePrice = this.calculateAveragePrice(normalizedRows);
+      const averagePriceByType =
+        this.calculateAveragePriceByType(normalizedRows);
 
       return normalizedRows.map((tasker) => ({
         ...tasker,
         ...this.generateTaskerExplanation(
           filters.query ?? "",
           tasker,
-          averagePrice,
+          averagePriceByType,
         ),
       }));
     } catch (error) {
@@ -711,21 +708,39 @@ export class AiService {
     }
   }
 
-  private calculateAveragePrice(
-    taskers: Array<{ pricePerHour: number | null }>,
-  ): number {
-    const prices = taskers
-      .map((tasker) => tasker.pricePerHour)
-      .filter(
-        (price): price is number => price !== null && Number.isFinite(price),
-      );
+  private calculateAveragePriceByType(
+    taskers: Array<{ price: number | null; priceType: PriceType | null }>,
+  ): Partial<Record<PriceType, number>> {
+    const buckets: Partial<
+      Record<PriceType, { total: number; count: number }>
+    > = {};
 
-    if (prices.length === 0) {
-      return 0;
+    for (const tasker of taskers) {
+      if (
+        tasker.price === null ||
+        !Number.isFinite(tasker.price) ||
+        tasker.priceType === null
+      ) {
+        continue;
+      }
+
+      const existing = buckets[tasker.priceType] ?? { total: 0, count: 0 };
+      existing.total += tasker.price;
+      existing.count += 1;
+      buckets[tasker.priceType] = existing;
     }
 
-    const total = prices.reduce((sum, price) => sum + price, 0);
-    return total / prices.length;
+    const averages: Partial<Record<PriceType, number>> = {};
+
+    for (const [priceType, aggregate] of Object.entries(buckets) as Array<
+      [PriceType, { total: number; count: number }]
+    >) {
+      if (aggregate.count > 0) {
+        averages[priceType] = aggregate.total / aggregate.count;
+      }
+    }
+
+    return averages;
   }
 
   private generateTaskerExplanation(
@@ -736,10 +751,11 @@ export class AiService {
       rating: number;
       totalReviews: number;
       completionRate: number;
-      pricePerHour: number | null;
+      price: number | null;
+      priceType: PriceType | null;
       experienceYears: number;
     },
-    averagePrice: number,
+    averagePriceByType: Partial<Record<PriceType, number>>,
   ): TaskerExplanation {
     const normalizedQuery = query.toLowerCase();
     const normalizedSkill = tasker.primarySkill.toLowerCase();
@@ -784,12 +800,15 @@ export class AiService {
       reasons.push("Reliable job completion history");
     }
 
+    const averageForType =
+      tasker.priceType !== null ? averagePriceByType[tasker.priceType] : null;
     if (
-      tasker.pricePerHour !== null &&
-      averagePrice > 0 &&
-      tasker.pricePerHour < averagePrice
+      tasker.price !== null &&
+      typeof averageForType === "number" &&
+      averageForType > 0 &&
+      tasker.price < averageForType
     ) {
-      reasons.push("Affordable hourly pricing");
+      reasons.push("Affordable service pricing");
     }
 
     if (tasker.experienceYears >= 5) {

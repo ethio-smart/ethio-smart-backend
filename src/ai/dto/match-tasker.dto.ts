@@ -1,4 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
+import { PriceType } from "@prisma/client";
 
 export type MatchConfidence = "High" | "Medium" | "Low";
 
@@ -53,10 +54,18 @@ export class MatchedTaskerDto {
 
   @ApiProperty({
     example: 30,
-    description: "Minimum active hourly price, if available",
+    description: "Primary active service price, if available",
     nullable: true,
   })
-  pricePerHour!: number | null;
+  price!: number | null;
+
+  @ApiProperty({
+    example: "HOURLY",
+    enum: ["HOURLY", "DAILY", "WEEKLY", "MONTHLY", "FIXED"],
+    description: "Pricing type for the primary active service",
+    nullable: true,
+  })
+  priceType!: PriceType | null;
 
   @ApiProperty({
     example: "High",

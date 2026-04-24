@@ -20,6 +20,8 @@ import { UpsertTaskerProfileDto } from "./dto/upsert-tasker-profile.dto";
 type SemanticTaskerRow = {
   taskerId: string;
   name: string;
+  bio: string;
+  location: string;
   primarySkill: string;
   experienceYears: number;
   similarityScore: number;
@@ -506,6 +508,8 @@ export class AiService {
           SELECT
             t."id" AS "taskerId",
             TRIM(CONCAT(u."firstName", ' ', u."lastName")) AS "name",
+            COALESCE(t."bio", '') AS "bio",
+            COALESCE(t."location", '') AS "location",
             COALESCE(primary_service."title", primary_service."categoryName", 'General') AS "primarySkill",
             GREATEST(EXTRACT(YEAR FROM AGE(NOW(), t."createdAt"))::int, 0) AS "experienceYears",
             (1 - (t."embedding" <=> ${vectorLiteral}::vector))::float AS "similarityScore",
@@ -548,6 +552,8 @@ export class AiService {
       const normalizedRows = rows.map((row) => ({
         taskerId: row.taskerId,
         name: row.name,
+        bio: row.bio ?? "",
+        location: row.location ?? "",
         primarySkill: row.primarySkill,
         experienceYears: Number(row.experienceYears ?? 0),
         similarityScore: Number(row.similarityScore ?? 0),

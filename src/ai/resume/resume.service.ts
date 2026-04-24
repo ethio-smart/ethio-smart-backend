@@ -150,6 +150,7 @@ export class ResumeService {
         bio: true,
         location: true,
         languages: true,
+        certifications: true,
         rating: true,
         totalReviews: true,
         availability: true,

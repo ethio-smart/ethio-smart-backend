@@ -144,6 +144,17 @@ describe("AiService", () => {
     );
   });
 
+  it("returns empty results for non-service conversational queries", async () => {
+    const result = await service.semanticSearchTaskers({
+      query: "Who are you",
+      limit: 5,
+    });
+
+    expect(result).toEqual([]);
+    expect(embeddingsService.generateEmbedding).not.toHaveBeenCalled();
+    expect(prismaService.$queryRaw).not.toHaveBeenCalled();
+  });
+
   it("uses explicit location over inferred query location", async () => {
     embeddingsService.generateEmbedding.mockResolvedValue([0.56, 0.78]);
     prismaService.$queryRaw.mockResolvedValue([]);

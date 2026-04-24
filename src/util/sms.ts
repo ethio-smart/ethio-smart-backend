@@ -1,7 +1,12 @@
 import axios from "axios";
 import { Logger } from "@nestjs/common";
+import * as http from "http";
 
 const smsLogger = new Logger("SmsService");
+
+const agent = new http.Agent({
+  family: 4, // force IPv4
+});
 
 export const sendSMS = async (
   to: string,
@@ -28,9 +33,10 @@ export const sendSMS = async (
       {
         headers: {
           "Content-Type": "application/json",
-          Authorization: token, // EXACT match to curl
+          Authorization: token,
         },
         timeout: 30000,
+        httpAgent: agent, // important
       },
     );
 

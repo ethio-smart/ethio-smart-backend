@@ -1,5 +1,10 @@
-import { BadRequestException, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { Prisma, Tasker } from "@prisma/client";
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from "@nestjs/common";
+import { Prisma, Role, Tasker } from "@prisma/client";
 import { PrismaService } from "../../../prisma/prisma.service";
 import { UpdateTaskerDto } from "./dto/update-tasker.dto";
 import { NotificationsService } from "../../notifications/notifications.service";
@@ -7,6 +12,8 @@ import { NotificationType } from "@prisma/client";
 import { AiService } from "../../ai/ai.service";
 import { BackfillTaskerEmbeddingsDto } from "./dto/backfill-tasker-embeddings.dto";
 import { sendSMS } from "../../util/sms";
+import { CreateOfficerDto } from "./dto/create-officer.dto";
+import * as bcrypt from "bcrypt";
 
 @Injectable()
 export class UsersService {
@@ -167,6 +174,54 @@ export class UsersService {
     });
     if (!user) throw new NotFoundException("User not found");
     return user;
+  }
+
+  // ----------------- OFFICERS -----------------
+  async createOfficer(dto: CreateOfficerDto) {
+    const existingUser = await this.prisma.user.findFirst({
+      where: {
+        OR: [{ email: dto.email }, ...(dto.phone ? [{ phone: dto.phone }] : [])],
+      },
+    });
+
+    if (existingUser) {
+      throw new BadRequestException(
+        "Officer with provided email or phone already exists",
+      );
+    }
+
+    const hashedPassword = await bcrypt.hash(dto.password, 10);
+
+    return this.prisma.user.create({
+      data: {
+        firstName: dto.firstName,
+        lastName: dto.lastName,
+        email: dto.email,
+        phone: dto.phone,
+        password: hashedPassword,
+        role: Role.SYSTEM_ADMIN,
+        isVerified: true,
+      },
+    });
+  }
+
+  async getAllOfficers() {
+    return this.prisma.user.findMany({
+      where: { role: Role.SYSTEM_ADMIN },
+      orderBy: { createdAt: "desc" },
+    });
+  }
+
+  async getOfficerById(officerId: string) {
+    const officer = await this.prisma.user.findFirst({
+      where: { id: officerId, role: Role.SYSTEM_ADMIN },
+    });
+
+    if (!officer) {
+      throw new NotFoundException("Officer not found");
+    }
+
+    return officer;
   }
 
  async backfillTaskerEmbeddings(dto: BackfillTaskerEmbeddingsDto = {}) {

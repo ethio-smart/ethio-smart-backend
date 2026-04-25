@@ -205,9 +205,7 @@ export class DisputesService {
           );
         }
 
-        if (!refundAmount || refundAmount <= 0) {
-          refundAmount = dispute.booking.payment.amount;
-        }
+        refundAmount = dispute.booking.payment.amount;
       } else if (dto.resolution === DisputeResolutionType.PARTIAL_REFUND) {
         disputeStatus = DisputeStatus.RESOLVED;
         newBookingStatus = BookingStatus.CANCELLED;

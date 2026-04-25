@@ -12,6 +12,7 @@ import { UsersService } from "./users.service";
 import { JwtAuthGuard } from "src/auth/jwt-auth.guard";
 import { UpdateTaskerDto } from "./dto/update-tasker.dto";
 import { BackfillTaskerEmbeddingsDto } from "./dto/backfill-tasker-embeddings.dto";
+import { CreateOfficerDto } from "./dto/create-officer.dto";
 
 @Controller("admin")
 @UseGuards(JwtAuthGuard) // only authenticated admins
@@ -92,5 +93,21 @@ export class UsersController {
   @Get("me")
   getMe(@Request() req) {
     return this.usersService.getProfile(req.user.userId);
+  }
+
+  // ----------------- OFFICER ENDPOINTS -----------------
+  @Post("officers")
+  createOfficer(@Body() dto: CreateOfficerDto) {
+    return this.usersService.createOfficer(dto);
+  }
+
+  @Get("officers")
+  getAllOfficers() {
+    return this.usersService.getAllOfficers();
+  }
+
+  @Get("officers/:officerId")
+  getSingleOfficer(@Param("officerId") officerId: string) {
+    return this.usersService.getOfficerById(officerId);
   }
 }

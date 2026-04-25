@@ -106,6 +106,8 @@ export class UsersService {
       type: NotificationType.SERVICE_REQUEST,
       title: "Tasker approved",
       message: "Your tasker profile has been approved.",
+      entityType: "TASKER",
+      entityId: taskerId,
       data: { taskerId },
     });
 

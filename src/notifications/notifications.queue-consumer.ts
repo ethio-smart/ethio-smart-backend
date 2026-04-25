@@ -23,6 +23,11 @@ export class NotificationsQueueConsumer
       'notifications',
       async (job) => {
         const { userId, title, message, data } = job.data;
+        const serializedData = data
+          ? Object.fromEntries(
+              Object.entries(data).map(([key, value]) => [key, String(value)]),
+            )
+          : undefined;
         this.logger.log(`[Queue] processing notification job ${job.id} for user ${userId}`);
 
         // Fetch tokens
@@ -37,7 +42,7 @@ export class NotificationsQueueConsumer
             tokens.map((t) => t.token),
             title,
             message,
-            data,
+            serializedData,
           );
 
           if (result.invalidTokens.length) {

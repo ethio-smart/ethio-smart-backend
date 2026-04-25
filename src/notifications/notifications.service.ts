@@ -3,13 +3,17 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { Queue } from 'bullmq';
 import { NotificationType, DevicePlatform } from '@prisma/client';
 
+type NotificationDataValue = string | number | boolean;
+
 export interface EnqueueNotificationPayload {
   notificationId?: string;
   userId: string;
   type: NotificationType;
   title: string;
   message: string;
-  data?: Record<string, string>;
+  entityType?: string;
+  entityId?: string;
+  data?: Record<string, NotificationDataValue>;
 }
 
 export interface RegisterDeviceTokenPayload {
@@ -53,6 +57,11 @@ export class NotificationsService {
   async enqueueNotification(payload: EnqueueNotificationPayload) {
     try {
       this.logger.log(`Enqueue notification for user ${payload.userId}`);
+      const serializedData = payload.data
+        ? Object.fromEntries(
+            Object.entries(payload.data).map(([key, value]) => [key, String(value)]),
+          )
+        : undefined;
 
       const notification = await this.prisma.notification.create({
         data: {
@@ -60,6 +69,9 @@ export class NotificationsService {
           type: payload.type,
           title: payload.title,
           message: payload.message,
+          entityType: payload.entityType,
+          entityId: payload.entityId,
+          data: payload.data,
         },
       });
 
@@ -69,7 +81,9 @@ export class NotificationsService {
         type: payload.type,
         title: payload.title,
         message: payload.message,
-        data: payload.data,
+        entityType: payload.entityType,
+        entityId: payload.entityId,
+        data: serializedData,
       });
 
       return job;

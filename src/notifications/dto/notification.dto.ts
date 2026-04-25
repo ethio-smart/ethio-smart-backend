@@ -1,4 +1,4 @@
-import { IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsEnum, IsObject, IsOptional, IsString } from 'class-validator';
 import { DevicePlatform, NotificationType } from '@prisma/client';
 
 export class RegisterDeviceTokenDto {
@@ -23,5 +23,14 @@ export class SendNotificationDto {
   type: NotificationType;
 
   @IsOptional()
-  data?: Record<string, string>;
+  @IsString()
+  entityType?: string;
+
+  @IsOptional()
+  @IsString()
+  entityId?: string;
+
+  @IsOptional()
+  @IsObject()
+  data?: Record<string, string | number | boolean>;
 }

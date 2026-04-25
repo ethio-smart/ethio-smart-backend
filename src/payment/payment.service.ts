@@ -180,6 +180,8 @@ private async syncBookingStatusAfterPayment(
       type: NotificationType.PAYMENT_UPDATE,
       title: 'Payment confirmed',
       message: 'Your payment was confirmed and the booking is now confirmed.',
+      entityType: 'BOOKING',
+      entityId: bookingId,
       data: {
         bookingId,
       },
@@ -191,6 +193,8 @@ private async syncBookingStatusAfterPayment(
         type: NotificationType.BOOKING_UPDATE,
         title: 'Booking confirmed',
         message: 'A customer payment was confirmed and your booking is now confirmed.',
+        entityType: 'BOOKING',
+        entityId: bookingId,
         data: {
           bookingId,
         },

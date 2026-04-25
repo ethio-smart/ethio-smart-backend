@@ -190,6 +190,8 @@ async inviteTaskers(
         type: NotificationType.TASKER_REQUEST,
         title: "New service request",
         message: "You have received a new service request invitation.",
+        entityType: "SERVICE_REQUEST",
+        entityId: serviceRequestId,
         data: {
           serviceRequestId,
         },
@@ -300,6 +302,8 @@ async inviteTaskers(
       title: "New direct service request",
       message:
         "You received a direct service request from your listed service.",
+      entityType: "SERVICE_REQUEST",
+      entityId: createdRequest?.id ?? "",
       data: {
         serviceRequestId: createdRequest?.id ?? "",
       },
@@ -508,6 +512,8 @@ async inviteTaskers(
         type: NotificationType.SERVICE_REQUEST,
         title: "Request accepted",
         message: "Your request has been accepted. Please proceed with payment.",
+        entityType: "SERVICE_REQUEST",
+        entityId: acceptedInvitation.serviceRequestId,
         data: {
           serviceRequestId: acceptedInvitation.serviceRequestId,
           bookingId: booking.id,

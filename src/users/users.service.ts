@@ -129,6 +129,43 @@ async createTasker(userId: string, dto: CreateTaskerDto) {
   return createdTasker;
 }
 
+  async uploadCertifications(
+    userId: string,
+    files: Array<{ filename: string }>,
+  ) {
+    if (!files.length) {
+      throw new BadRequestException("At least one certification file is required");
+    }
+
+    const tasker = await this.prisma.tasker.findUnique({
+      where: { userId },
+      select: { id: true, certifications: true },
+    });
+
+    if (!tasker) {
+      throw new NotFoundException("Tasker profile not found");
+    }
+
+    const uploadedPaths = files.map(
+      (file) => `/uploads/certifications/${file.filename}`,
+    );
+    const mergedCertifications = Array.from(
+      new Set([...(tasker.certifications ?? []), ...uploadedPaths]),
+    );
+
+    const updatedTasker = await this.prisma.tasker.update({
+      where: { id: tasker.id },
+      data: { certifications: mergedCertifications },
+      select: { id: true, certifications: true },
+    });
+
+    return {
+      message: "Certifications uploaded successfully",
+      uploaded: uploadedPaths,
+      certifications: updatedTasker.certifications,
+    };
+  }
+
 async getTaskersByCategory(categoryId: string) {
   return this.prisma.tasker.findMany({
     where: {

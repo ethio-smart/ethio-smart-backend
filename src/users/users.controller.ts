@@ -34,6 +34,10 @@ export class UsersController {
   getTaskersByCategory(@Param("categoryId") categoryId: string) {
     return this.usersService.getTaskersByCategory(categoryId);
   }
+  @Get("taskers/topRated")
+  getTaskersByRating() {
+    return this.usersService.getTaskersByRating();
+  }
 
   @Get("taskers/:taskerId")
   getTaskerProfile(@Param("taskerId") taskerId: string) {

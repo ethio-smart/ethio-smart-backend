@@ -15,8 +15,7 @@ import { Logger } from '@nestjs/common';
 
 @Injectable()
 export class RequestService {
-  private readonly logger = new Logger(RequestService.name); // ✅ here
-
+  private readonly logger = new Logger(RequestService.name); 
   constructor(
     private prisma: PrismaService,
     private readonly notificationsService: NotificationsService,

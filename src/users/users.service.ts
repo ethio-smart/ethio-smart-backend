@@ -62,7 +62,31 @@ async getProfile(userId: string) {
 
   return user; 
 }
+///taskers list by rating
+  async getTaskersByRating (page = 1, limit = 5) {
+    const skip = (page - 1) * limit;
 
+    const [data, total] = await Promise.all([
+      this.prisma.tasker.findMany({
+      include: { user: true, services: true },
+        skip,
+        take: limit,
+        orderBy: { rating: 'desc' },
+      }),
+            this.prisma.tasker.count(),
+    ]);
+    return {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+      data,
+    };
+  }
+
+
+
+  ///create de tasker
 async createTasker(userId: string, dto: CreateTaskerDto) {
   const user = await this.prisma.user.findUnique({
     where: { id: userId },

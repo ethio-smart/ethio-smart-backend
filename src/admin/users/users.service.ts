@@ -9,6 +9,7 @@ import { PrismaService } from "../../../prisma/prisma.service";
 import { UpdateTaskerDto } from "./dto/update-tasker.dto";
 import { NotificationsService } from "../../notifications/notifications.service";
 import { NotificationType } from "@prisma/client";
+import { PaymentStatus} from '@prisma/client';
 import { AiService } from "../../ai/ai.service";
 import { BackfillTaskerEmbeddingsDto } from "./dto/backfill-tasker-embeddings.dto";
 import { sendSMS } from "../../util/sms";
@@ -24,7 +25,11 @@ export class UsersService {
     private notificationsService: NotificationsService,
     private aiService: AiService,
   ) {}
-
+  
+  private readonly earningPaymentStatuses: PaymentStatus[] = [
+    PaymentStatus.PAID,
+    PaymentStatus.RELEASED,
+  ];
   // ----------------- USER -----------------
   async getAllUsers() {
     return this.prisma.user.findMany({
@@ -322,4 +327,42 @@ const whereClause = conditions.length
       `,
     );
   }
+
+    async getOverview( taskerId: string,) {
+      const [
+        totalBookings,
+        activeBookings,
+        totalRequests,
+        earningsAggregate,
+      ] = await Promise.all([
+        this.prisma.booking.count({
+          where: { id: taskerId },
+        }),
+        this.prisma.booking.count({
+          where: { id: taskerId },
+        }),
+        this.prisma.serviceRequest.count({
+          where: { id: taskerId },
+        }),
+
+        this.prisma.payment.aggregate({
+          where: { id: taskerId, status: { in: this.earningPaymentStatuses } },
+          _sum: { amount: true },
+        
+        }),
+      ]);
+  
+      return {
+        totals: {
+          totalBookings,
+          activeBookings,
+          earnings: earningsAggregate._sum.amount ?? 0,
+          totalRequests,
+
+        },
+      };
+    }
 }
+
+
+

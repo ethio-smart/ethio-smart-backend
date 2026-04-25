@@ -89,6 +89,11 @@ export class UsersController {
     return this.usersService.backfillTaskerEmbeddings(dto);
   }
 
+   @Get('overview/:taskerId')
+  getOverview(@Param("taskerId") taskerId: string,) {
+    return this.usersService.getOverview(taskerId);
+  }
+
   // ----------------- ADMIN PROFILE -----------------
   @Get("me")
   getMe(@Request() req) {

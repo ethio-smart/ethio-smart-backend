@@ -327,41 +327,6 @@ const whereClause = conditions.length
       `,
     );
   }
-
-    async getOverview( taskerId: string,) {
-      const [
-        totalBookings,
-        activeBookings,
-        totalRequests,
-        earningsAggregate,
-      ] = await Promise.all([
-        this.prisma.booking.count({
-          where: { id: taskerId },
-        }),
-        this.prisma.booking.count({
-          where: { id: taskerId },
-        }),
-        this.prisma.serviceRequest.count({
-          where: { id: taskerId },
-        }),
-
-        this.prisma.payment.aggregate({
-          where: { id: taskerId, status: { in: this.earningPaymentStatuses } },
-          _sum: { amount: true },
-        
-        }),
-      ]);
-  
-      return {
-        totals: {
-          totalBookings,
-          activeBookings,
-          earnings: earningsAggregate._sum.amount ?? 0,
-          totalRequests,
-
-        },
-      };
-    }
 }
 
 

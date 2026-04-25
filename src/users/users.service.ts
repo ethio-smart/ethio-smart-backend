@@ -3,6 +3,7 @@ import {
   NotFoundException,
   BadRequestException,
 } from "@nestjs/common";
+import { BookingStatus, PaymentStatus } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import { CreateTaskerDto } from "./dto/create-tasker.dto";
 import { NotificationsService } from "../notifications/notifications.service";
@@ -159,6 +160,55 @@ async getTaskersByCategory(categoryId: string) {
     },
   });
 }
+
+  async getOverviewByUserId(userId: string) {
+    const tasker = await this.prisma.tasker.findUnique({
+      where: { userId },
+      select: { id: true },
+    });
+
+    if (!tasker) {
+      throw new NotFoundException("Tasker profile not found");
+    }
+
+    const [totalBookings, activeBookings, totalRequests, earningsAggregate] =
+      await Promise.all([
+        this.prisma.booking.count({
+          where: { taskerId: tasker.id },
+        }),
+        this.prisma.booking.count({
+          where: {
+            taskerId: tasker.id,
+            status: {
+              in: [
+                BookingStatus.AWAITING_PAYMENT,
+                BookingStatus.CONFIRMED,
+                BookingStatus.IN_PROGRESS,
+              ],
+            },
+          },
+        }),
+        this.prisma.serviceRequest.count({
+          where: { taskerId: tasker.id },
+        }),
+        this.prisma.payment.aggregate({
+          where: {
+            booking: { taskerId: tasker.id },
+            status: { in: [PaymentStatus.PAID, PaymentStatus.RELEASED] },
+          },
+          _sum: { amount: true },
+        }),
+      ]);
+
+    return {
+      totals: {
+        totalBookings,
+        activeBookings,
+        earnings: earningsAggregate._sum.amount ?? 0,
+        totalRequests,
+      },
+    };
+  }
 
 
   private async buildUpsertProfileDtoFromTasker(taskerId: string) {

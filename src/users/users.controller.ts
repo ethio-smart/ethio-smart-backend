@@ -43,4 +43,10 @@ export class UsersController {
   getTaskerProfile(@Param("taskerId") taskerId: string) {
     return this.usersService.getTaskerById(taskerId);
   }
+
+  @Get("taskers/overview")
+  @UseGuards(JwtAuthGuard)
+  getOverview(@Request() req) {
+    return this.usersService.getOverviewByUserId(req.user.userId);
+  }
 }

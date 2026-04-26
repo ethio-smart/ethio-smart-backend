@@ -212,6 +212,19 @@ export class BookingsService {
     return booking;
   }
 
+  async getBookingByIdForUser(userId: string, id: string) {
+    const booking = await this.getBookingById(id);
+
+    const isCustomer = booking.userId === userId;
+    const isTasker = booking.tasker?.userId === userId;
+
+    if (!isCustomer && !isTasker) {
+      throw new ForbiddenException("You can only view bookings that involve you");
+    }
+
+    return booking;
+  }
+
   async cancelBooking(userId: string, bookingId: string) {
     const booking = await this.prisma.booking.findUnique({
       where: { id: bookingId },

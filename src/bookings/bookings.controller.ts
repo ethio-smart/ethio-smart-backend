@@ -18,6 +18,13 @@ import { UpdateBookingDateDto } from './dto/updateBookingDate.dto';
 export class BookingsController {
   constructor(private readonly bookingsService: BookingsService) {}
 
+  @Get(':id')
+  @UseGuards(JwtAuthGuard)
+  getBookingById(@Req() req, @Param('id') id: string) {
+    const userId = req.user.userId;
+    return this.bookingsService.getBookingByIdForUser(userId, id);
+  }
+
   
   @Get('me')
   @UseGuards(JwtAuthGuard)

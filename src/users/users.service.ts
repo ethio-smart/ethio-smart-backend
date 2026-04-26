@@ -129,6 +129,7 @@ async createTasker(userId: string, dto: CreateTaskerDto) {
   return createdTasker;
 }
 
+
   async uploadCertifications(
     userId: string,
     files: Array<{ filename: string }>,
@@ -247,6 +248,48 @@ async getTaskersByCategory(categoryId: string) {
     };
   }
 
+
+  async getUserOverviewByUserId(userId: string) {
+
+
+    const [totalBookings, activeBookings, totalRequests, earningsAggregate] =
+      await Promise.all([
+        this.prisma.booking.count({
+          where: { userId: userId},
+        }),
+        this.prisma.booking.count({
+          where: {
+           userId:userId,
+            status: {
+              in: [
+                BookingStatus.AWAITING_PAYMENT,
+                BookingStatus.CONFIRMED,
+                BookingStatus.IN_PROGRESS,
+              ],
+            },
+          },
+        }),
+        this.prisma.serviceRequest.count({
+          where: { userId: userId },
+        }),
+        this.prisma.payment.aggregate({
+          where: {
+            booking: { userId: userId },
+            status: { in: [PaymentStatus.PAID, PaymentStatus.RELEASED] },
+          },
+          _sum: { amount: true },
+        }),
+      ]);
+
+    return {
+      totals: {
+        totalBookings,
+        activeBookings,
+        earnings: earningsAggregate._sum.amount ?? 0,
+        totalRequests,
+      },
+    };
+  }
 
   private async buildUpsertProfileDtoFromTasker(taskerId: string) {
     const tasker = await this.prisma.tasker.findUnique({

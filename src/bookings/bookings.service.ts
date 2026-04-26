@@ -110,6 +110,26 @@ export class BookingsService {
     });
   }
 
+  async getBookings() {
+    return this.prisma.booking.findMany({
+      orderBy: { createdAt: "desc" },
+      include: {
+        serviceRequest: {
+          include: {
+            category: true,
+          },
+        },
+        user: true,
+        tasker: {
+          include: {
+            user: true,
+          },
+        },
+        payment: true,
+      },
+    });
+  }
+
   async getBookingsForTasker(taskerId: string | null) {
     if (!taskerId) {
       throw new ForbiddenException(

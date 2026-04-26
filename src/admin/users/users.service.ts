@@ -9,7 +9,7 @@ import { PrismaService } from "../../../prisma/prisma.service";
 import { UpdateTaskerDto } from "./dto/update-tasker.dto";
 import { NotificationsService } from "../../notifications/notifications.service";
 import { NotificationType } from "@prisma/client";
-import { PaymentStatus} from '@prisma/client';
+import { BookingStatus, PaymentStatus } from "@prisma/client";
 import { AiService } from "../../ai/ai.service";
 import { BackfillTaskerEmbeddingsDto } from "./dto/backfill-tasker-embeddings.dto";
 import { sendSMS } from "../../util/sms";
@@ -181,6 +181,55 @@ export class UsersService {
     });
     if (!user) throw new NotFoundException("User not found");
     return user;
+  }
+
+  async getUserOverviewByUserId(userId: string) {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { id: true },
+    });
+
+    if (!user) {
+      throw new NotFoundException("User not found");
+    }
+
+    const [totalBookings, activeBookings, totalRequests, earningsAggregate] =
+      await Promise.all([
+        this.prisma.booking.count({
+          where: { userId },
+        }),
+        this.prisma.booking.count({
+          where: {
+            userId,
+            status: {
+              in: [
+                BookingStatus.AWAITING_PAYMENT,
+                BookingStatus.CONFIRMED,
+                BookingStatus.IN_PROGRESS,
+              ],
+            },
+          },
+        }),
+        this.prisma.serviceRequest.count({
+          where: { userId },
+        }),
+        this.prisma.payment.aggregate({
+          where: {
+            booking: { userId },
+            status: { in: this.earningPaymentStatuses },
+          },
+          _sum: { amount: true },
+        }),
+      ]);
+
+    return {
+      totals: {
+        totalBookings,
+        activeBookings,
+        earnings: earningsAggregate._sum.amount ?? 0,
+        totalRequests,
+      },
+    };
   }
 
   // ----------------- OFFICERS -----------------

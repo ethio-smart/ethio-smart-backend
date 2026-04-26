@@ -18,8 +18,11 @@ import { CreateOfficerDto } from "./dto/create-officer.dto";
 @Controller("admin")
 @UseGuards(JwtAuthGuard) // only authenticated admins
 export class UsersController {
-  constructor(private readonly usersService: UsersService,private readonly bookingService: BookingsService) {}
-  
+  constructor(
+    private readonly usersService: UsersService,
+    private readonly bookingService: BookingsService,
+  ) {}
+
   // ----------------- USER ENDPOINTS -----------------
   @Get("users")
   getAllUsers() {
@@ -29,6 +32,11 @@ export class UsersController {
   @Get("user/:userId")
   getSingleUser(@Param("userId") userId: string) {
     return this.usersService.getUserById(userId);
+  }
+
+  @Get("user/:userId/overview")
+  getUserOverviewByUserId(@Param("userId") userId: string) {
+    return this.usersService.getUserOverviewByUserId(userId);
   }
 
   // @Patch('user/:userId')
@@ -111,5 +119,10 @@ export class UsersController {
   @Get("officers/:officerId")
   getSingleOfficer(@Param("officerId") officerId: string) {
     return this.usersService.getOfficerById(officerId);
+  }
+
+  @Get("bookings")
+  getAllBookings() {
+    return this.bookingService.getBookings();
   }
 }

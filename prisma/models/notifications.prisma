@@ -3,9 +3,9 @@ model Notification {
   type      NotificationType
   message   String
   title     String
-  entityType String?
-  entityId   String?
-  data       Json?
+  entityType String
+  entityId   String
+  data       Json
   isRead    Boolean          @default(false)
   userId    String
   createdAt DateTime         @default(now())

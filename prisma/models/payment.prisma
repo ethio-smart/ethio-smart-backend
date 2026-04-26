@@ -2,7 +2,7 @@ model Payment {
   id        String        @id @default(uuid())
   amount    Float
   status    PaymentStatus @default(PENDING)
-  chapaRef  String?       @unique
+  chapaRef  String       @unique
   bookingId String        @unique
   booking   Booking       @relation(fields: [bookingId], references: [id])
   Payout    Payout?

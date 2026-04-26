@@ -9,6 +9,7 @@ import {
   Request,
 } from "@nestjs/common";
 import { UsersService } from "./users.service";
+import { BookingsService } from "../../bookings/bookings.service";
 import { JwtAuthGuard } from "src/auth/jwt-auth.guard";
 import { UpdateTaskerDto } from "./dto/update-tasker.dto";
 import { BackfillTaskerEmbeddingsDto } from "./dto/backfill-tasker-embeddings.dto";
@@ -17,8 +18,8 @@ import { CreateOfficerDto } from "./dto/create-officer.dto";
 @Controller("admin")
 @UseGuards(JwtAuthGuard) // only authenticated admins
 export class UsersController {
-  constructor(private readonly usersService: UsersService) {}
-
+  constructor(private readonly usersService: UsersService,private readonly bookingService: BookingsService) {}
+  
   // ----------------- USER ENDPOINTS -----------------
   @Get("users")
   getAllUsers() {

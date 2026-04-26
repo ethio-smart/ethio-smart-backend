@@ -46,7 +46,7 @@ model Tasker {
   user      User     @relation(fields: [userId], references: [id])
 
   status       TaskerStatus @default(PENDING)
-  location     String?
+  location     String
   bio          String?
   languages    String[]
 

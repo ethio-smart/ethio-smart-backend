@@ -97,7 +97,7 @@ export class UsersController {
   getOverview(@Request() req) {
     return this.usersService.getOverviewByUserId(req.user.userId);
   }
-  @Get("users/overview")
+  @Get("/overview")
   @UseGuards(JwtAuthGuard)
   getUserOverviewByUserId(@Request() req) {
     return this.usersService.getUserOverviewByUserId(req.user.userId);

@@ -145,7 +145,7 @@ export class UsersService {
     await this.getTaskerById(taskerId);
     return this.prisma.tasker.update({
       where: { id: taskerId },
-      data: { status: "APPROVED", isVerified: false },
+      data: { status: "APPROVED", isVerified: true },
     });
   }
 

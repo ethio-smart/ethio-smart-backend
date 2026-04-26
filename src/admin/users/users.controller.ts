@@ -125,4 +125,9 @@ export class UsersController {
   getAllBookings() {
     return this.bookingService.getBookings();
   }
+
+  @Get("bookings/:id")
+  getBookingById(@Param("id") id: string) {
+    return this.bookingService.getBookingById(id);
+  }
 }

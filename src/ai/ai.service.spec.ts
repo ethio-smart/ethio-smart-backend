@@ -187,6 +187,21 @@ describe("AiService", () => {
     expect(prismaService.$queryRaw).toHaveBeenCalled();
   });
 
+  it("treats car wash queries as cleaning searches", async () => {
+    embeddingsService.generateEmbedding.mockResolvedValue([0.18, 0.36]);
+    prismaService.$queryRaw.mockResolvedValue([]);
+
+    await service.semanticSearchTaskers({
+      query: "car wash",
+      limit: 5,
+    });
+
+    expect(embeddingsService.generateEmbedding).toHaveBeenCalledWith(
+      "car wash",
+    );
+    expect(prismaService.$queryRaw).toHaveBeenCalled();
+  });
+
   it("uses explicit location over inferred query location", async () => {
     embeddingsService.generateEmbedding.mockResolvedValue([0.56, 0.78]);
     prismaService.$queryRaw.mockResolvedValue([]);

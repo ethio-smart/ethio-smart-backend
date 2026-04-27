@@ -13,7 +13,6 @@ import { BookingsService } from './bookings.service';
 import { UpdateBookingStatusDto } from './dto/update-booking-status.dto';
 import { CreateReviewDto } from './dto/create-review.dto';
 import { UpdateBookingDateDto } from './dto/updateBookingDate.dto';
-import { ExecuteBookingPayoutDto } from "./dto/execute-booking-payout.dto";
 
 @Controller('bookings')
 export class BookingsController {
@@ -94,10 +93,10 @@ updateSchedule(
   // TASKER/ADMIN: execute payout (transfer) for a completed+paid booking
   @Post(":id/payout")
   @UseGuards(JwtAuthGuard)
-  executePayout(@Req() req, @Param("id") id: string, @Body() dto: ExecuteBookingPayoutDto) {
+  executePayout(@Req() req, @Param("id") id: string) {
     const userId = req.user.userId;
     const role = req.user.role;
-    return this.bookingsService.executePayoutForBooking(userId, role, id, dto);
+    return this.bookingsService.executePayoutForBooking(userId, role, id);
   }
 
   @Post(':id/review')

@@ -9,7 +9,6 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { CreateBookingDto } from "./dto/create-booking.dto";
 import { PaymentService } from "../payment/payment.service";
 import { CreateReviewDto } from "./dto/create-review.dto";
-import { ExecuteBookingPayoutDto } from "./dto/execute-booking-payout.dto";
 import { PayoutsService } from "../payouts/payouts.service";
 
 @Injectable()
@@ -410,7 +409,6 @@ export class BookingsService {
     userId: string,
     role: string | undefined,
     bookingId: string,
-    dto: ExecuteBookingPayoutDto,
   ) {
     const booking = await this.prisma.booking.findUnique({
       where: { id: bookingId },
@@ -423,7 +421,9 @@ export class BookingsService {
     if (!booking) throw new NotFoundException("Booking not found");
 
     const isTasker = booking.tasker?.userId === userId;
-    const isAdmin = (role ?? "").toString().toUpperCase() === "SUPER_ADMIN";
+    const normalizedRole = (role ?? "").toString().toUpperCase();
+    const isAdmin =
+      normalizedRole === "SUPER_ADMIN" || normalizedRole === "SYSTEM_ADMIN";
     if (!isTasker && !isAdmin) {
       throw new ForbiddenException(
         "Only the assigned tasker or an admin can execute payout",
@@ -434,12 +434,22 @@ export class BookingsService {
       throw new BadRequestException("Booking has no payment");
     }
 
+    const accountNumber = booking.tasker?.bankAccountNumber ?? undefined;
+    if (!accountNumber) {
+      throw new BadRequestException(
+        "Tasker bank account is missing (Tasker.bankAccountNumber)",
+      );
+    }
+
+    const accountName = booking.tasker?.user
+      ? `${booking.tasker.user.firstName} ${booking.tasker.user.lastName}`
+      : undefined;
+
     return this.payoutsService.execute({
       paymentId: booking.payment.id,
-      bankCode: dto.bankCode,
-      accountNumber: dto.accountNumber,
-      accountName: dto.accountName,
-      platformFeePercent: dto.platformFeePercent,
+      bankCode: "CBE",
+      accountNumber,
+      accountName,
     });
   }
 async createReview(userId: string, bookingId: string, dto: CreateReviewDto) {

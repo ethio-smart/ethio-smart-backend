@@ -41,9 +41,12 @@ export class PayoutsService {
     if (payment.Payout) {
       throw new BadRequestException("Payout already exists for this payment");
     }
-    if (payment.status !== "PAID") {
-      throw new BadRequestException("Only PAID payments can be paid out");
-    }
+const allowedStatuses = ["PAID", "CANCELLED"];
+
+if (!allowedStatuses.includes(payment.status)) {
+  throw new BadRequestException("Only PAID or CANCELLED payments can be paid out");
+}
+
 
     const booking = payment.booking;
     if (!booking) {

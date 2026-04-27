@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
-import { PayoutStatus } from "@prisma/client";
+import { BookingStatus, PayoutStatus } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import { CreatePayoutDto } from "./dto/create-payout.dto";
 import { ExecutePayoutDto } from "./dto/execute-payout.dto";
@@ -90,6 +90,15 @@ export class PayoutsService {
       },
       include: { tasker: true, payment: true, taskCompletion: true },
     });
+
+
+      this.prisma.booking.update({
+        where: { id: tasker.userId },
+        data: {
+          status:BookingStatus.PAYED_OUT
+        },
+      });
+    
 
     try {
       // Chapa transfer endpoint requires numeric bank_code.

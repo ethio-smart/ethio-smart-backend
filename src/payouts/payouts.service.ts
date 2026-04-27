@@ -92,7 +92,7 @@ export class PayoutsService {
     });
 
 
-      this.prisma.booking.update({
+     await this.prisma.booking.update({
         where: { id: tasker.userId },
         data: {
           status:BookingStatus.PAYED_OUT

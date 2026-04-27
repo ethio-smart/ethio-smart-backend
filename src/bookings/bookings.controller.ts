@@ -26,7 +26,7 @@ export class BookingsController {
   }
 
   
-  @Get('me')
+  @Get('/user/me')
   @UseGuards(JwtAuthGuard)
   getMyBookings(@Req() req) {
     const userId = req.user.userId;

@@ -92,7 +92,9 @@ export class PayoutsService {
     });
 
     try {
-      const bankCodeToUse = "CBETETAA";
+      // Chapa transfer endpoint requires numeric bank_code.
+      // CBETETAA (CBE Birr) maps to bank id 128 from /v1/banks.
+      const bankCodeToUse = 128;
 
       const transfer = await this.chapaTransfers.initiateTransfer({
         account_number: accountNumber,

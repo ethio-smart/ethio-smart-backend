@@ -89,7 +89,7 @@ describe("AiService", () => {
     prismaService.$queryRaw.mockResolvedValue([]);
 
     await service.semanticSearchTaskers({
-      query: "Fix house electrical wiring in Jimma town",
+      query: "Need cleaning in Jimma town",
       limit: 5,
     });
 
@@ -101,36 +101,36 @@ describe("AiService", () => {
   });
 
   it("translates Oromo queries before searching", async () => {
-    aiProvider.chat.mockResolvedValue("electrician in Jimma");
+    aiProvider.chat.mockResolvedValue("cleaning in Jimma");
     embeddingsService.generateEmbedding.mockResolvedValue([0.11, 0.22]);
     prismaService.$queryRaw.mockResolvedValue([]);
 
     await service.semanticSearchTaskers({
-      query: "mana harka elektirikii Jimmaa keessa",
+      query: "mana qulqullina Jimmaa keessa",
       originalLanguage: OriginalLanguageCode.OM,
       limit: 5,
     });
 
     expect(aiProvider.chat).toHaveBeenCalled();
     expect(embeddingsService.generateEmbedding).toHaveBeenCalledWith(
-      "electrician in Jimma",
+      "cleaning in Jimma",
     );
   });
 
   it("translates Amharic queries when using amh code", async () => {
-    aiProvider.chat.mockResolvedValue("electrician in Addis Ababa");
+    aiProvider.chat.mockResolvedValue("cleaning in Addis Ababa");
     embeddingsService.generateEmbedding.mockResolvedValue([0.31, 0.41]);
     prismaService.$queryRaw.mockResolvedValue([]);
 
     await service.semanticSearchTaskers({
-      query: "የኤሌክትሪክ ባለሙያ አዲስ አበባ",
+      query: "የጽዳት ሰራተኛ አዲስ አበባ",
       originalLanguage: OriginalLanguageCode.AMH,
       limit: 5,
     });
 
     expect(aiProvider.chat).toHaveBeenCalled();
     expect(embeddingsService.generateEmbedding).toHaveBeenCalledWith(
-      "electrician in Addis Ababa",
+      "cleaning in Addis Ababa",
     );
   });
 
@@ -139,14 +139,14 @@ describe("AiService", () => {
     prismaService.$queryRaw.mockResolvedValue([]);
 
     await service.semanticSearchTaskers({
-      query: "Need an electrician in Jimma",
+      query: "Need a cleaning service in Jimma",
       originalLanguage: OriginalLanguageCode.EN,
       limit: 5,
     });
 
     expect(aiProvider.chat).not.toHaveBeenCalled();
     expect(embeddingsService.generateEmbedding).toHaveBeenCalledWith(
-      "Need an electrician in Jimma",
+      "Need a cleaning service in Jimma",
     );
   });
 
@@ -161,12 +161,23 @@ describe("AiService", () => {
     expect(prismaService.$queryRaw).not.toHaveBeenCalled();
   });
 
+  it("returns empty results for unsupported service categories", async () => {
+    const result = await service.semanticSearchTaskers({
+      query: "Need a plumber in Jimma",
+      limit: 5,
+    });
+
+    expect(result).toEqual([]);
+    expect(embeddingsService.generateEmbedding).not.toHaveBeenCalled();
+    expect(prismaService.$queryRaw).not.toHaveBeenCalled();
+  });
+
   it("uses explicit location over inferred query location", async () => {
     embeddingsService.generateEmbedding.mockResolvedValue([0.56, 0.78]);
     prismaService.$queryRaw.mockResolvedValue([]);
 
     await service.semanticSearchTaskers({
-      query: "Need electrical work in Adama",
+      query: "Need cleaning in Adama",
       location: "Jimma",
       limit: 5,
     });
@@ -256,10 +267,9 @@ describe("AiService", () => {
       {
         taskerId: "tasker-3",
         name: "Donald Trump",
-        bio: "Professional electrician with 5+ years of experience",
+        bio: "Professional cleaner with 5+ years of experience",
         location: "Arada, Addis Ababa",
-        primarySkill:
-          "Deep electrical maintenance and installation inside home.",
+        primarySkill: "Deep cleaning and home organization.",
         experienceYears: 0,
         similarityScore: 0.245,
         rating: 0,
@@ -271,7 +281,7 @@ describe("AiService", () => {
     ]);
 
     const result = await service.semanticSearchTaskers({
-      query: "Fix house electrical wiring with less than 10 price per hour",
+      query: "Need cleaning with less than 10 price per hour",
       location: "Addis Ababa",
       limit: 10,
     });
@@ -296,7 +306,7 @@ describe("AiService", () => {
       .mockResolvedValueOnce([]);
 
     const result = await service.semanticSearchTaskers({
-      query: "Need a plumber in Jimma",
+      query: "Need a cleaning service in Jimma",
       limit: 5,
     });
 

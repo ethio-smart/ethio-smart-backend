@@ -757,17 +757,8 @@ export class AiService {
     }
 
     const serviceKeywordPattern =
-      /\b(electrician|electrical|plumber|plumbing|cleaner|cleaning|carpenter|painting|painter|mechanic|repair|fix|installation|install|wiring|maintenance|service|teacher|tutor|cook|gardener|beauty|hair|nail|spa|driver|delivery|laundry)\b/;
-    const serviceIntentPattern =
-      /\b(need|looking for|find|hire|book|get me|help with|want|search|request)\b/;
-    const serviceConstraintPattern =
-      /\b(in|near|around|under|below|less than|more than|at least|max(?:imum)?|min(?:imum)?|price|hourly|daily|weekly|monthly)\b/;
-
-    return (
-      serviceKeywordPattern.test(normalizedQuery) ||
-      serviceIntentPattern.test(normalizedQuery) ||
-      serviceConstraintPattern.test(normalizedQuery)
-    );
+      /\b(tutor|tutoring|cleaner|cleaning|babysit|babysitting|babysitter|hairdresser|hairdressing|hair stylist|hairstylist)\b/;
+    return serviceKeywordPattern.test(normalizedQuery);
   }
 
   private describeLanguageCode(languageCode: string): string {

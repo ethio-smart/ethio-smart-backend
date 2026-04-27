@@ -70,6 +70,12 @@ CHAPA_SECRET_KEY=your_chapa_secret_key
 CHAPA_PUBLIC_KEY=your_chapa_public_key
 CHAPA_BASE_URL=https://api.chapa.co
 
+# Payout calculation
+# Platform commission percentage used to compute:
+# platformFee = amount * (PLATFORM_FEE_PERCENT/100)
+# taskerAmount = amount - platformFee
+PLATFORM_FEE_PERCENT=10
+
 # Brevo / email
 BREVO_SMTP_PASS=your_brevo_api_key
 

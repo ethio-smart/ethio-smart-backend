@@ -1,11 +1,162 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
+import { PayoutStatus } from "@prisma/client";
 import { PrismaService } from "../../prisma/prisma.service";
 import { CreatePayoutDto } from "./dto/create-payout.dto";
+import { ExecutePayoutDto } from "./dto/execute-payout.dto";
 import { UpdatePayoutDto } from "./dto/update-payout.dto";
+import { ChapaTransfersService } from "./providers/chapa-transfers.service";
 
 @Injectable()
 export class PayoutsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly chapaTransfers: ChapaTransfersService,
+  ) {}
+
+  private round2(n: number) {
+    return Math.round((n + Number.EPSILON) * 100) / 100;
+  }
+
+  private resolveFeePercent(override?: number) {
+    if (override !== undefined && override !== null) return override;
+    const env = process.env.PLATFORM_FEE_PERCENT;
+    const parsed = env ? Number(env) : NaN;
+    return Number.isFinite(parsed) ? parsed : 10;
+  }
+
+  async execute(dto: ExecutePayoutDto) {
+    const payment = await this.prisma.payment.findUnique({
+      where: { id: dto.paymentId },
+      include: {
+        Payout: true,
+        booking: {
+          include: {
+            tasker: { include: { user: true } },
+          },
+        },
+      },
+    });
+
+    if (!payment) throw new NotFoundException("Payment not found");
+    if (payment.Payout) {
+      throw new BadRequestException("Payout already exists for this payment");
+    }
+    if (payment.status !== "PAID") {
+      throw new BadRequestException("Only PAID payments can be paid out");
+    }
+
+    const booking = payment.booking;
+    if (!booking) {
+      throw new BadRequestException("Payment is not linked to a booking");
+    }
+    if (booking.status !== "COMPLETED") {
+      throw new BadRequestException("Only COMPLETED bookings can be paid out");
+    }
+
+    const tasker = booking.tasker;
+    if (!tasker) throw new BadRequestException("Booking has no tasker");
+
+    const feePercent = this.resolveFeePercent(dto.platformFeePercent);
+    const totalAmount = this.round2(payment.amount);
+    const platformFee = this.round2((totalAmount * feePercent) / 100);
+    const taskerAmount = this.round2(totalAmount - platformFee);
+
+    if (taskerAmount <= 0) {
+      throw new BadRequestException("Calculated taskerAmount must be > 0");
+    }
+
+    const accountNumber = dto.accountNumber ?? tasker.bankAccountNumber ?? undefined;
+    if (!accountNumber) {
+      throw new BadRequestException(
+        "Missing accountNumber (provide it or set Tasker.bankAccountNumber)",
+      );
+    }
+
+    const accountName =
+      dto.accountName ??
+      (tasker.user ? `${tasker.user.firstName} ${tasker.user.lastName}` : undefined);
+
+    // Create the payout first, then initiate transfer.
+    // If transfer fails, we mark payout FAILED and keep the record for auditability.
+    const payout = await this.prisma.payout.create({
+      data: {
+        totalAmount,
+        platformFee,
+        taskerAmount,
+        taskerId: tasker.id,
+        paymentId: payment.id,
+        status: PayoutStatus.PROCESSING,
+        processedAt: new Date(),
+      },
+      include: { tasker: true, payment: true, taskCompletion: true },
+    });
+
+    try {
+      const transfer = await this.chapaTransfers.initiateTransfer({
+        account_number: accountNumber,
+        bank_code: dto.bankCode,
+        amount: taskerAmount,
+        account_name: accountName,
+        currency: "ETB",
+        reference: payout.id, // stable idempotent-ish reference on our side
+      });
+
+      const providerRef =
+        transfer?.data?.reference ??
+        transfer?.data?.tx_ref ??
+        transfer?.data?.id ??
+        payout.id;
+
+      return this.prisma.payout.update({
+        where: { id: payout.id },
+        data: {
+          providerRef: String(providerRef),
+          // Keep PROCESSING until verified; some transfers are async/pending.
+        },
+        include: { tasker: true, payment: true, taskCompletion: true },
+      });
+    } catch (err: any) {
+      await this.prisma.payout.update({
+        where: { id: payout.id },
+        data: { status: PayoutStatus.FAILED },
+      });
+      throw new BadRequestException(
+        `Failed to initiate payout transfer: ${err?.message ?? "unknown error"}`,
+      );
+    }
+  }
+
+  async verify(payoutId: string) {
+    const payout = await this.prisma.payout.findUnique({
+      where: { id: payoutId },
+      include: { payment: true, tasker: true, taskCompletion: true },
+    });
+    if (!payout) throw new NotFoundException("Payout not found");
+    if (!payout.providerRef) {
+      throw new BadRequestException("Payout has no providerRef to verify");
+    }
+
+    const verification = await this.chapaTransfers.verifyTransfer(payout.providerRef);
+    const statusRaw: string | undefined =
+      verification?.data?.status ?? verification?.status ?? verification?.data?.transfer_status;
+    const normalized = (statusRaw ?? "").toLowerCase();
+
+    const nextStatus =
+      normalized === "success" || normalized === "paid" || normalized === "completed"
+        ? PayoutStatus.PAID
+        : normalized === "failed" || normalized === "cancelled"
+          ? PayoutStatus.FAILED
+          : PayoutStatus.PROCESSING;
+
+    return this.prisma.payout.update({
+      where: { id: payout.id },
+      data: {
+        status: nextStatus,
+        processedAt: new Date(),
+      },
+      include: { payment: true, tasker: true, taskCompletion: true },
+    });
+  }
 
   async create(dto: CreatePayoutDto) {
     const processedAtDate = dto.processedAt ? new Date(dto.processedAt) : undefined;

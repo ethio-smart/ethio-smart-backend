@@ -9,12 +9,15 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { CreateBookingDto } from "./dto/create-booking.dto";
 import { PaymentService } from "../payment/payment.service";
 import { CreateReviewDto } from "./dto/create-review.dto";
+import { ExecuteBookingPayoutDto } from "./dto/execute-booking-payout.dto";
+import { PayoutsService } from "../payouts/payouts.service";
 
 @Injectable()
 export class BookingsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly paymentService: PaymentService,
+    private readonly payoutsService: PayoutsService,
   ) {}
 
   async createBooking(userId: string, dto: CreateBookingDto) {
@@ -401,6 +404,43 @@ export class BookingsService {
     }
 
     return this.paymentService.initializePayment(enrichedPaymentData);
+  }
+
+  async executePayoutForBooking(
+    userId: string,
+    role: string | undefined,
+    bookingId: string,
+    dto: ExecuteBookingPayoutDto,
+  ) {
+    const booking = await this.prisma.booking.findUnique({
+      where: { id: bookingId },
+      include: {
+        tasker: { include: { user: true } },
+        payment: true,
+      },
+    });
+
+    if (!booking) throw new NotFoundException("Booking not found");
+
+    const isTasker = booking.tasker?.userId === userId;
+    const isAdmin = (role ?? "").toString().toUpperCase() === "ADMIN";
+    if (!isTasker && !isAdmin) {
+      throw new ForbiddenException(
+        "Only the assigned tasker or an admin can execute payout",
+      );
+    }
+
+    if (!booking.payment) {
+      throw new BadRequestException("Booking has no payment");
+    }
+
+    return this.payoutsService.execute({
+      paymentId: booking.payment.id,
+      bankCode: dto.bankCode,
+      accountNumber: dto.accountNumber,
+      accountName: dto.accountName,
+      platformFeePercent: dto.platformFeePercent,
+    });
   }
 async createReview(userId: string, bookingId: string, dto: CreateReviewDto) {
   if (dto.rating < 1 || dto.rating > 5) {

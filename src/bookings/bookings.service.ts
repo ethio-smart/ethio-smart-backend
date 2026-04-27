@@ -423,7 +423,7 @@ export class BookingsService {
     if (!booking) throw new NotFoundException("Booking not found");
 
     const isTasker = booking.tasker?.userId === userId;
-    const isAdmin = (role ?? "").toString().toUpperCase() === "ADMIN";
+    const isAdmin = (role ?? "").toString().toUpperCase() === "SUPER_ADMIN";
     if (!isTasker && !isAdmin) {
       throw new ForbiddenException(
         "Only the assigned tasker or an admin can execute payout",

@@ -757,7 +757,7 @@ export class AiService {
     }
 
     const serviceKeywordPattern =
-      /\b(tutor|tutoring|cleaner|cleaning|babysit|babysitting|babysitter|hairdresser|hairdressing|hair stylist|hairstylist)\b/;
+      /\b(tutor|tutoring|teacher|teaching|cleaner|cleaning|babysit|babysitting|babysitter|hairdresser|hairdressing|hair stylist|hairstylist)\b/;
     return serviceKeywordPattern.test(normalizedQuery);
   }
 

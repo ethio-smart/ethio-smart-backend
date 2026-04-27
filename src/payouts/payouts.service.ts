@@ -91,14 +91,17 @@ export class PayoutsService {
       include: { tasker: true, payment: true, taskCompletion: true },
     });
 
+if (!booking?.id) {
+  throw new BadRequestException("Booking ID is missing");
+}
 
-     await this.prisma.booking.update({
-        where: { id: tasker.userId },
-        data: {
-          status:BookingStatus.PAYED_OUT
-        },
-      });
-    
+await this.prisma.booking.update({
+  where: { id: booking.id },
+  data: {
+    status: BookingStatus.PAYED_OUT,
+  },
+});
+
 
     try {
       // Chapa transfer endpoint requires numeric bank_code.

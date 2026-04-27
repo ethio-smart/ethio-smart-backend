@@ -172,6 +172,21 @@ describe("AiService", () => {
     expect(prismaService.$queryRaw).not.toHaveBeenCalled();
   });
 
+  it("treats teacher queries as tutoring searches", async () => {
+    embeddingsService.generateEmbedding.mockResolvedValue([0.21, 0.43]);
+    prismaService.$queryRaw.mockResolvedValue([]);
+
+    await service.semanticSearchTaskers({
+      query: "history teacher",
+      limit: 5,
+    });
+
+    expect(embeddingsService.generateEmbedding).toHaveBeenCalledWith(
+      "history teacher",
+    );
+    expect(prismaService.$queryRaw).toHaveBeenCalled();
+  });
+
   it("uses explicit location over inferred query location", async () => {
     embeddingsService.generateEmbedding.mockResolvedValue([0.56, 0.78]);
     prismaService.$queryRaw.mockResolvedValue([]);

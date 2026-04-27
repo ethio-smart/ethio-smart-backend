@@ -22,10 +22,16 @@ export class ChapaConfigService {
   }
 
   get baseUrl(): string {
-    return (
-      this.configService.get<string>('CHAPA_BASE_URL') ||
-      'https://api.chapa.co/v1'
-    );
+    const raw =
+      this.configService.get<string>("CHAPA_BASE_URL") ||
+      "https://api.chapa.co/v1";
+    const trimmed = raw.replace(/\/+$/, "");
+    // Allow users to set CHAPA_BASE_URL to either:
+    // - https://api.chapa.co
+    // - https://api.chapa.co/v1
+    // Normalize to the v1 base URL for internal API calls.
+    if (trimmed.endsWith("/v1")) return trimmed;
+    return `${trimmed}/v1`;
   }
 
   get webhookSecret(): string {

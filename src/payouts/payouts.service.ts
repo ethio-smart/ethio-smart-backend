@@ -92,34 +92,7 @@ export class PayoutsService {
     });
 
     try {
-      const configuredBankCode =
-        process.env.CHAPA_PAYOUT_BANK_CODE ||
-        process.env.CHAPA_CBE_BANK_CODE ||
-        "CBE";
-
-      let bankCodeToUse: string | number = configuredBankCode;
-      if (configuredBankCode.toUpperCase() === "CBE") {
-        // Chapa requires numeric bank_code. Resolve it from /banks.
-        const banksPayload = await this.chapaTransfers.listBanks();
-        const banks: any[] = Array.isArray(banksPayload?.data)
-          ? banksPayload.data
-          : Array.isArray(banksPayload)
-            ? banksPayload
-            : [];
-
-        const cbe = banks.find((b) => {
-          const name = String(b?.name ?? "").toLowerCase();
-          return name.includes("commercial bank of ethiopia") || name === "cbe";
-        });
-
-        const resolved = cbe?.bank_code ?? cbe?.code ?? cbe?.id;
-        if (resolved === undefined || resolved === null || resolved === "") {
-          throw new BadRequestException(
-            "Could not resolve CBE bank_code from Chapa /banks. Set CHAPA_PAYOUT_BANK_CODE to the numeric bank code.",
-          );
-        }
-        bankCodeToUse = resolved;
-      }
+      const bankCodeToUse = "CBETETAA";
 
       const transfer = await this.chapaTransfers.initiateTransfer({
         account_number: accountNumber,

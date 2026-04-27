@@ -71,9 +71,8 @@ CHAPA_PUBLIC_KEY=your_chapa_public_key
 CHAPA_BASE_URL=https://api.chapa.co
 
 # Chapa payouts (transfers)
-# Chapa transfer API requires numeric bank_code. If you don't set this, the backend will
-# try to resolve "CBE" from GET /v1/banks at runtime.
-CHAPA_PAYOUT_BANK_CODE=656
+# Default is CBETETAA (CBE). Override if your provider account needs another code.
+CHAPA_PAYOUT_BANK_CODE=CBETETAA
 
 # Payout calculation
 # Platform commission percentage used to compute:

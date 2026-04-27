@@ -447,7 +447,7 @@ export class BookingsService {
 
     return this.payoutsService.execute({
       paymentId: booking.payment.id,
-      bankCode: "CBE",
+      bankCode: "CBETETAA",
       accountNumber,
       accountName,
     });

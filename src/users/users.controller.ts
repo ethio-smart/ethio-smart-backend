@@ -77,10 +77,9 @@ export class UsersController {
     }),
   )
   uploadCertifications(
-    @Request() req,
     @UploadedFiles() files: Array<{ filename: string }>,
   ) {
-    return this.usersService.uploadCertifications(req.user.userId, files ?? []);
+    return this.usersService.uploadCertifications(files ?? []);
   }
 
   @Get("taskers/category/:categoryId")

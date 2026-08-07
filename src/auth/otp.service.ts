@@ -22,14 +22,16 @@ export class OtpService {
       },
     });
 
-    // Use Brevo to send OTP
+    // Log OTP to terminal for easy debugging
+    console.log(`\n==========================`);
+    console.log(`📧 OTP for ${email}: ${code}`);
+    console.log(`==========================\n`);
+
     try {
       await this.emailService.sendOtpEmail(email, code);
-    console.log('hay');
-    
-      return { message: 'OTP generate and sent via email' };
+      return { message: 'OTP generated and sent via email' };
     } catch (error) {
-      console.error('Error sending OTP via Brevo:', error);
+      console.error('Error sending OTP via email:', error);
       throw new Error('Failed to send OTP email');
     }
   }

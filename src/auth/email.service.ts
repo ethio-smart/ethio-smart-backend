@@ -3,13 +3,12 @@ import {
   InternalServerErrorException,
   Logger,
 } from "@nestjs/common";
+import * as nodemailer from "nodemailer";
 
 @Injectable()
 export class EmailService {
   private readonly logger = new Logger(EmailService.name);
-  private apiInstance: {
-    sendTransacEmail: (payload: unknown) => Promise<unknown>;
-  } | null = null;
+  private transporter: nodemailer.Transporter | null = null;
 
   constructor() {
     this.initializeClient();
@@ -17,48 +16,58 @@ export class EmailService {
 
   private initializeClient() {
     try {
-      // Lazy require keeps app booting even if optional email provider SDK is absent.
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const SibApiV3Sdk = require("sib-api-v3-sdk") as {
-        ApiClient: {
-          instance: {
-            authentications: Record<string, { apiKey?: string }>;
-          };
-        };
-        TransactionalEmailsApi: new () => {
-          sendTransacEmail: (payload: unknown) => Promise<unknown>;
-        };
-      };
+      const email = process.env.EMAIL;
+      const password = process.env.EMAIL_PASSWORD;
 
-      const client = SibApiV3Sdk.ApiClient.instance;
-      client.authentications["api-key"].apiKey = process.env.BREVO_SMTP_PASS;
-      this.apiInstance = new SibApiV3Sdk.TransactionalEmailsApi();
+      if (!email || !password) {
+        this.logger.warn(
+          "EMAIL or EMAIL_PASSWORD not set in environment variables. OTP emails are disabled.",
+        );
+        return;
+      }
+
+      this.transporter = nodemailer.createTransport({
+        service: "gmail",
+        auth: {
+          user: email,
+          pass: password,
+        },
+      });
+
+      this.logger.log("Email service initialized with Gmail");
     } catch (error) {
-      this.apiInstance = null;
-      this.logger.warn(
-        "sib-api-v3-sdk is not installed; OTP emails are disabled until the package is installed.",
+      this.transporter = null;
+      this.logger.error(
+        "Failed to initialize email service:",
+        error instanceof Error ? error.message : String(error),
       );
-      this.logger.debug(error instanceof Error ? error.message : String(error));
     }
   }
 
   async sendOtpEmail(email: string, otp: string) {
-    console.log("you good");
-
-    if (!this.apiInstance) {
+    if (!this.transporter) {
       throw new InternalServerErrorException(
-        "Email provider is not configured. Install sib-api-v3-sdk to enable OTP emails.",
+        "Email service is not configured. Check EMAIL and EMAIL_PASSWORD environment variables.",
       );
     }
 
-    const sendSmtpEmail = {
-      sender: { email: "sinbikila21@gmail.com", name: "Ethio-smart" },
-      to: [{ email }],
+    const mailOptions = {
+      from: `"Ethio-smart" <${process.env.EMAIL}>`,
+      to: email,
       subject: "Your OTP Code",
-      textContent: `Your OTP is: ${otp}. It will expire in 10 minutes.`,
-      htmlContent: `<p>Your OTP is: <b>${otp}</b>. It will expire in 10 minutes.</p>`,
+      text: `Your OTP is: ${otp}. It will expire in 10 minutes.`,
+      html: `<p>Your OTP is: <b>${otp}</b>. It will expire in 10 minutes.</p>`,
     };
 
-    return this.apiInstance.sendTransacEmail(sendSmtpEmail);
+    try {
+      await this.transporter.sendMail(mailOptions);
+      this.logger.log(`OTP email sent successfully to ${email}`);
+    } catch (error) {
+      this.logger.error(
+        "Failed to send OTP email:",
+        error instanceof Error ? error.message : String(error),
+      );
+      throw new InternalServerErrorException("Failed to send OTP email");
+    }
   }
 }
